@@ -15,6 +15,7 @@
   <meta name="twitter:title" content="ottershrine — Interactive WebGL2 Voxel Labs" />
   <meta name="twitter:description" content="Living 3D voxel worlds, pure WebGL2 browser demos, sprite-stacking experiments, and shader breakdowns by @ottershrine." />
   <meta name="twitter:image" content="https://ottershrine.github.io/thumbs/coastal-voxels.jpg" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🦦</text></svg>" />
   <style>
     :root {
       color-scheme: dark;
@@ -166,8 +167,11 @@
     }
 
     /* Hero interactive lab card */
-    .hero-card {
+    .hero-wrap {
       container-type: inline-size;
+    }
+
+    .hero-card {
       position: relative;
       display: grid;
       grid-template-columns: 1fr;
@@ -191,7 +195,7 @@
 
     .hero-card > img {
       width: 100%;
-      height: 100%;
+      height: auto;
       aspect-ratio: 1200 / 630;
       object-fit: cover;
       display: block;
@@ -232,7 +236,7 @@
       z-index: 1;
     }
 
-    @container (min-width: 680px) {
+    @container (min-width: 720px) {
       .hero-card:has(> img) {
         grid-template-columns: 1.18fr 1fr;
         grid-template-rows: auto 1fr auto;
@@ -241,6 +245,7 @@
       .hero-card:has(> img) > img {
         grid-column: 1;
         grid-row: 1 / -1;
+        height: 100%;
         aspect-ratio: auto;
         min-height: 310px;
       }
@@ -302,8 +307,14 @@
     /* Breakdown & Article cards grid */
     .cards-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+      grid-template-columns: 1fr;
       gap: 20px;
+    }
+
+    @media (min-width: 680px) {
+      .cards-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
     }
 
     .card-link-wrap {
@@ -330,6 +341,7 @@
 
     .card > img {
       width: 100%;
+      height: auto;
       aspect-ratio: 16 / 9;
       object-fit: cover;
       display: block;
@@ -408,29 +420,31 @@
     <main>
       <section aria-labelledby="featured-heading">
         <h2 class="section-label" id="featured-heading">Featured Interactive Lab</h2>
-        <article class="hero-card">
-          <img
-            src="thumbs/coastal-voxels.jpg"
-            alt="Bioluminescent 3D micro-voxel ocean waves crashing against dark granite boulders in WebGL2"
-            width="1200"
-            height="630"
-            fetchpriority="high"
-          />
-          <header>
-            <div class="badge-row">
-              <span class="badge">Live in Browser</span>
-              <span class="badge amber">&lt;600 KB · $0 Runtime</span>
-            </div>
-            <h3 class="hero-title">
-              <a class="card-link" href="https://ottershrine.github.io/coastal-voxels/">Coastal Voxels — 3.63M-Voxel WebGL2 Ocean</a>
-            </h3>
-          </header>
-          <p>Turned a 10-second handheld phone clip into an orbitable, relightable 3D voxel ocean using pure WebGL2 brick-DDA — freeze mid-crash, orbit in 3D, and swap Overcast, Sunset, and Bioluminescent lighting live.</p>
-          <footer>
-            <a class="btn-primary" href="https://ottershrine.github.io/coastal-voxels/">Launch Live 3D Demo →</a>
-            <a class="btn-secondary" href="https://x.com/ottershrine/status/2127122070836269487" target="_blank" rel="noopener">Watch X Breakdown</a>
-          </footer>
-        </article>
+        <div class="hero-wrap">
+          <article class="hero-card">
+            <img
+              src="thumbs/coastal-voxels.jpg"
+              alt="Bioluminescent 3D micro-voxel ocean waves crashing against dark granite boulders in WebGL2"
+              width="1200"
+              height="630"
+              fetchpriority="high"
+            />
+            <header>
+              <div class="badge-row">
+                <span class="badge">Live in Browser</span>
+                <span class="badge amber">&lt;600 KB · $0 Runtime</span>
+              </div>
+              <h3 class="hero-title">
+                <a class="card-link" href="https://ottershrine.github.io/coastal-voxels/">Coastal Voxels — 3.63M-Voxel WebGL2 Ocean</a>
+              </h3>
+            </header>
+            <p>Turned a 10-second handheld phone clip into an orbitable, relightable 3D voxel ocean using pure WebGL2 brick-DDA — freeze mid-crash, orbit in 3D, and swap Overcast, Sunset, and Bioluminescent lighting live.</p>
+            <footer>
+              <a class="btn-primary" href="https://ottershrine.github.io/coastal-voxels/">Launch Live 3D Demo →</a>
+              <a class="btn-secondary" href="https://x.com/ottershrine/status/2127122070836269487" target="_blank" rel="noopener">Watch X Breakdown</a>
+            </footer>
+          </article>
+        </div>
       </section>
 
       <section class="section-gap" aria-labelledby="labs-heading">
