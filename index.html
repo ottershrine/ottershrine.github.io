@@ -169,6 +169,8 @@
     /* Hero interactive lab card */
     .hero-wrap {
       container-type: inline-size;
+      display: grid;
+      gap: 22px;
     }
 
     .hero-card {
@@ -404,7 +406,7 @@
     <header class="site-header">
       <div class="brand">
         <h1 class="brand-title">ottershrine <span aria-hidden="true">🦦</span></h1>
-        <p class="brand-sub">Building living 3D voxel worlds in pure WebGL2 &amp; Three.js — interactive browser demos, shader breakdowns, and tiny math tricks.</p>
+        <p class="brand-sub">Building living 3D voxel &amp; painterly worlds in pure WebGL2 &amp; Three.js — interactive browser demos, shader breakdowns, and tiny math tricks.</p>
       </div>
       <div class="header-actions">
         <a class="btn-primary" href="https://x.com/ottershrine" target="_blank" rel="noopener">Follow @ottershrine on X →</a>
@@ -419,15 +421,38 @@
 
     <main>
       <section aria-labelledby="featured-heading">
-        <h2 class="section-label" id="featured-heading">Featured Interactive Lab</h2>
+        <h2 class="section-label" id="featured-heading">Interactive WebGL2 Labs</h2>
         <div class="hero-wrap">
+          <article class="hero-card">
+            <img
+              src="thumbs/otter-brushstrokes.jpg"
+              alt="Painterly 3D otter shrine under a glowing sakura bonsai built from 8,493 floating 3D brushstrokes in WebGL2"
+              width="1200"
+              height="630"
+              fetchpriority="high"
+            />
+            <header>
+              <div class="badge-row">
+                <span class="badge">Live in Browser</span>
+                <span class="badge amber">0 Solid Meshes · WebGL2</span>
+              </div>
+              <h3 class="hero-title">
+                <a class="card-link" href="./otter-shrine-brushstrokes/">Otter Shrine — 8,500 3D Brushstrokes (Zero Meshes)</a>
+              </h3>
+            </header>
+            <p>Built an entire 3D sakura shrine and otter sculpture out of 8,493 floating (x,y,z) gouache brushstrokes — drag to 360° orbit, wipe raw primitives vs. brushstrokes, explode the 3D shell, and relight live into glowing twilight.</p>
+            <footer>
+              <a class="btn-primary" href="./otter-shrine-brushstrokes/">Launch Live 3D Demo →</a>
+            </footer>
+          </article>
+
           <article class="hero-card">
             <img
               src="thumbs/coastal-voxels.jpg"
               alt="Bioluminescent 3D micro-voxel ocean waves crashing against dark granite boulders in WebGL2"
               width="1200"
               height="630"
-              fetchpriority="high"
+              loading="lazy"
             />
             <header>
               <div class="badge-row">

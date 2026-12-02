@@ -1,0 +1,2651 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="color-scheme" content="dark" />
+  <title>Otter Shrine — 8,500 3D Brushstrokes (0 Meshes) · @ottershrine</title>
+  <meta name="description" content="Interactive WebGL2 / Three.js 3D brushstroke sculpture: 8,493 floating (x,y,z) gouache strokes, zero solid meshes. Drag to orbit, wipe raw primitives vs. brushstrokes, explode the 3D shell, and relight live into twilight." />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🦦</text></svg>" />
+
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Otter Shrine — 8,500 3D Brushstrokes (0 Meshes)" />
+  <meta property="og:description" content="Interactive WebGL2 3D brushstroke sculpture with zero solid meshes. Drag to orbit, split-wipe raw primitives vs. brushstrokes, explode in 3D, and relight live." />
+  <meta property="og:url" content="https://ottershrine.github.io/otter-shrine-brushstrokes/" />
+  <meta property="og:image" content="https://ottershrine.github.io/otter-shrine-brushstrokes/preview.jpg" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:site" content="@ottershrine" />
+  <meta name="twitter:title" content="Otter Shrine — 8,500 3D Brushstrokes (0 Meshes)" />
+  <meta name="twitter:description" content="Zero solid meshes — 8,493 floating (x,y,z) brushstrokes in live WebGL2. Orbit, split-wipe, explode, and relight into twilight." />
+  <meta name="twitter:image" content="https://ottershrine.github.io/otter-shrine-brushstrokes/preview.jpg" />
+
+  <style>
+    :root {
+      --bg: #080c14;
+      --glass: rgba(10, 15, 26, 0.76);
+      --glass-strong: rgba(10, 15, 26, 0.88);
+      --border: rgba(255, 255, 255, 0.14);
+      --border-hover: rgba(125, 211, 252, 0.42);
+      --text: #f8fafc;
+      --muted: #cbd5e1;
+      --cyan: #38bdf8;
+      --amber: #fbbf24;
+      --emerald: #4ade80;
+      --coral: #fb7185;
+      --radius-pill: 999px;
+      --radius-dock: 18px;
+      --shadow: 0 12px 32px rgba(0, 0, 0, 0.42);
+      --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100dvw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font);
+      -webkit-font-smoothing: antialiased;
+      user-select: none;
+    }
+
+    #webgl-stage {
+      position: fixed;
+      inset: 0;
+      width: 100dvw;
+      height: 100dvh;
+      display: block;
+      touch-action: none;
+      cursor: grab;
+    }
+
+    #webgl-stage.dragging {
+      cursor: grabbing;
+    }
+
+    .hud-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    body.hud-hidden .hud-layer {
+      display: none;
+    }
+
+    .top-bar {
+      position: fixed;
+      top: max(14px, env(safe-area-inset-top));
+      left: max(14px, env(safe-area-inset-left));
+      right: max(14px, env(safe-area-inset-right));
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      pointer-events: none;
+    }
+
+    .nav-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      pointer-events: auto;
+    }
+
+    .hud-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 8px 13px;
+      border-radius: var(--radius-pill);
+      background: var(--glass);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      color: var(--text);
+      text-decoration: none;
+      font-size: clamp(0.75rem, 0.72rem + 0.2vw, 0.84rem);
+      font-weight: 600;
+      line-height: 1;
+      letter-spacing: -0.01em;
+      box-shadow: var(--shadow);
+      transition: border-color 140ms ease, background 140ms ease, transform 140ms ease;
+      pointer-events: auto;
+    }
+
+    a.hud-pill:hover, button.hud-pill:hover {
+      border-color: var(--border-hover);
+      background: var(--glass-strong);
+      transform: translateY(-1px);
+    }
+
+    a.hud-pill:focus-visible, button.hud-pill:focus-visible, .chip:focus-visible {
+      outline: 2px solid var(--amber);
+      outline-offset: 2px;
+    }
+
+    .hud-pill .accent {
+      color: var(--cyan);
+      font-weight: 700;
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .dot.amber { background: var(--amber); box-shadow: 0 0 8px rgba(251, 191, 36, 0.7); }
+    .dot.coral { background: var(--coral); }
+    .dot.emerald { background: var(--emerald); }
+
+    .stat-pill {
+      color: var(--muted);
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .stat-pill strong {
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .split-badges {
+      position: fixed;
+      top: calc(max(14px, env(safe-area-inset-top)) + 52px);
+      left: 0;
+      right: 0;
+      display: flex;
+      justify-content: space-between;
+      padding: 0 max(16px, env(safe-area-inset-right));
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 180ms ease;
+    }
+
+    .split-badges.visible {
+      opacity: 1;
+    }
+
+    .split-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 12px;
+      border-radius: var(--radius-pill);
+      background: rgba(8, 12, 22, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--text);
+    }
+
+    .gesture-hint {
+      position: fixed;
+      left: 50%;
+      bottom: calc(max(14px, env(safe-area-inset-bottom)) + 138px);
+      transform: translateX(-50%);
+      padding: 6px 13px;
+      border-radius: var(--radius-pill);
+      background: rgba(8, 12, 22, 0.62);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      color: var(--muted);
+      font-size: 0.76rem;
+      font-weight: 500;
+      white-space: nowrap;
+      pointer-events: none;
+      opacity: 0.92;
+      transition: opacity 420ms ease, transform 420ms ease;
+    }
+
+    .gesture-hint.hidden {
+      opacity: 0;
+      transform: translate(-50%, 6px);
+    }
+
+    .dock-wrap {
+      position: fixed;
+      left: 50%;
+      bottom: max(14px, env(safe-area-inset-bottom));
+      transform: translateX(-50%);
+      width: min(760px, calc(100dvw - 24px));
+      container-type: inline-size;
+      pointer-events: auto;
+    }
+
+    .dock {
+      background: var(--glass);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-dock);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      box-shadow: var(--shadow);
+      padding: 12px 14px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .dock-header-mobile {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .dock-title-mobile {
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: var(--text);
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .mobile-toggle-btn {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: var(--radius-pill);
+      padding: 5px 11px;
+      font-size: 0.74rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .dock-body {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .actions-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .chip-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .chip {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text);
+      border-radius: var(--radius-pill);
+      padding: 7px 12px;
+      font-family: inherit;
+      font-size: clamp(0.74rem, 0.72rem + 0.15vw, 0.82rem);
+      font-weight: 650;
+      line-height: 1;
+      cursor: pointer;
+      transition: background 140ms ease, border-color 140ms ease, color 140ms ease, transform 120ms ease;
+      white-space: nowrap;
+    }
+
+    .chip:hover {
+      background: rgba(255, 255, 255, 0.13);
+      border-color: rgba(255, 255, 255, 0.28);
+    }
+
+    .chip[aria-pressed="true"], .chip.active {
+      background: rgba(251, 191, 36, 0.2);
+      border-color: rgba(251, 191, 36, 0.72);
+      color: #fef3c7;
+    }
+
+    .chip.cyan-active[aria-pressed="true"] {
+      background: rgba(56, 189, 248, 0.2);
+      border-color: rgba(56, 189, 248, 0.72);
+      color: #e0f2fe;
+    }
+
+    .sliders-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+      align-items: center;
+    }
+
+    .slider-field {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    .slider-meta {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 6px;
+      font-size: 0.74rem;
+    }
+
+    .slider-meta label {
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .slider-meta output {
+      color: var(--text);
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    /* Modern Web Guidance native range slider styling */
+    input[type="range"] {
+      --slider-track-size: 0.375rem;
+      --slider-thumb-size: 1.05rem;
+      --slider-track-radius: 999px;
+      --slider-thumb-radius: 50%;
+      --slider-track-color: rgba(255, 255, 255, 0.22);
+      --slider-fill-color: var(--amber);
+      --slider-thumb-color: #ffffff;
+      --slider-direction: to right;
+      --attr-min: attr(min type(<number>), 0);
+      --attr-max: attr(max type(<number>), 100);
+      --control-value: attr(value type(<number>), 0);
+      --slider-progress: calc(
+        progress(var(--control-value), var(--attr-min), var(--attr-max)) * 100%
+      );
+
+      appearance: none;
+      inline-size: 100%;
+      block-size: 2.25rem;
+      margin: 0;
+      padding: 0;
+      border: 0;
+      border-radius: 0;
+      background: transparent;
+      cursor: pointer;
+    }
+
+    input[type="range"].slider-cyan {
+      --slider-fill-color: var(--cyan);
+    }
+
+    @supports not (opacity: progress(1, 0, 100)) {
+      input[type="range"] {
+        --slider-progress: calc(
+          (var(--control-value) - var(--attr-min)) /
+          (var(--attr-max) - var(--attr-min)) * 100%
+        );
+      }
+    }
+
+    /* WebKit/Blink */
+    input[type="range"]::-webkit-slider-runnable-track {
+      block-size: var(--slider-track-size);
+      border: 0;
+      border-radius: var(--slider-track-radius);
+      background: linear-gradient(
+        var(--slider-direction),
+        var(--slider-fill-color) var(--slider-progress),
+        var(--slider-track-color) var(--slider-progress)
+      );
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      inline-size: var(--slider-thumb-size);
+      block-size: var(--slider-thumb-size);
+      margin-block-start: calc((var(--slider-track-size) - var(--slider-thumb-size)) / 2);
+      border: 2px solid var(--slider-fill-color);
+      border-radius: var(--slider-thumb-radius);
+      background: var(--slider-thumb-color);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+    }
+
+    /* Firefox (separate rule blocks per Modern Web Guidance) */
+    input[type="range"]::-moz-range-track {
+      block-size: var(--slider-track-size);
+      border: 0;
+      border-radius: var(--slider-track-radius);
+      background: var(--slider-track-color);
+    }
+
+    input[type="range"]::-moz-range-progress {
+      block-size: var(--slider-track-size);
+      border-radius: var(--slider-track-radius);
+      background: var(--slider-fill-color);
+    }
+
+    input[type="range"]::-moz-range-thumb {
+      inline-size: var(--slider-thumb-size);
+      block-size: var(--slider-thumb-size);
+      border: 2px solid var(--slider-fill-color);
+      border-radius: var(--slider-thumb-radius);
+      background: var(--slider-thumb-color);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+    }
+
+    input[type="range"]:focus-visible {
+      outline: 2px solid var(--slider-fill-color);
+      outline-offset: 4px;
+    }
+
+    @container (max-width: 580px) {
+      .sliders-grid {
+        grid-template-columns: 1fr;
+        gap: 4px;
+      }
+      input[type="range"] {
+        block-size: 2rem;
+      }
+    }
+
+    @media (max-width: 680px) {
+      .stat-pill {
+        display: none;
+      }
+      .dock {
+        padding: 10px 12px;
+        gap: 8px;
+      }
+      .dock-header-mobile {
+        display: flex;
+      }
+      .dock.collapsed .dock-body {
+        display: none;
+      }
+      .gesture-hint {
+        bottom: calc(max(14px, env(safe-area-inset-bottom)) + 230px);
+        font-size: 0.72rem;
+      }
+      .split-badges {
+        top: calc(max(14px, env(safe-area-inset-top)) + 48px);
+      }
+      .split-tag {
+        font-size: 0.66rem;
+        padding: 5px 9px;
+      }
+    }
+  </style>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three.module.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div class="hud-layer">
+    <header class="top-bar">
+      <nav class="nav-group" aria-label="Ottershrine navigation">
+        <a class="hud-pill" href="https://ottershrine.github.io/">← All Labs</a>
+        <a class="hud-pill" href="https://x.com/ottershrine" target="_blank" rel="noopener">
+          Built by <span class="accent">@ottershrine</span>
+        </a>
+      </nav>
+      <div class="hud-pill stat-pill" aria-live="polite">
+        <span class="dot amber" aria-hidden="true"></span>
+        <span><strong id="stroke-count">8,493</strong> 3D brushstrokes · <strong>0</strong> meshes</span>
+      </div>
+    </header>
+
+    <div class="split-badges" id="split-badges" aria-hidden="true">
+      <span class="split-tag"><span class="dot coral"></span>Raw 3D Primitives</span>
+      <span class="split-tag"><span class="dot emerald"></span>100% 3D Brushstrokes</span>
+    </div>
+
+    <div class="gesture-hint" id="gesture-hint">Drag to orbit · Scroll or pinch to zoom</div>
+
+    <div class="dock-wrap">
+      <section class="dock" id="control-dock" aria-label="3D Brushstroke Lab Controls">
+        <div class="dock-header-mobile">
+          <span class="dock-title-mobile"><span class="dot amber" aria-hidden="true"></span><span id="mobile-stroke-count">8,493</span> 3D brushstrokes</span>
+          <button type="button" class="mobile-toggle-btn" id="btn-mobile-toggle" aria-expanded="true" aria-controls="dock-body">Hide</button>
+        </div>
+
+        <div class="dock-body" id="dock-body">
+          <div class="actions-row">
+            <div class="chip-group">
+              <button type="button" class="chip" id="btn-explode" aria-pressed="false">Explode 3D Shell</button>
+              <button type="button" class="chip cyan-active" id="btn-split" aria-pressed="false">50/50 Split</button>
+            </div>
+            <div class="chip-group" role="group" aria-label="Lighting presets">
+              <button type="button" class="chip active" data-dusk="0">Day</button>
+              <button type="button" class="chip" data-dusk="0.52">Sunset</button>
+              <button type="button" class="chip" data-dusk="1">Twilight</button>
+            </div>
+            <div class="chip-group">
+              <button type="button" class="chip cyan-active" id="btn-orbit" aria-pressed="true">Auto-Orbit</button>
+              <button type="button" class="chip" id="btn-reset">Reset</button>
+            </div>
+          </div>
+
+          <div class="sliders-grid">
+            <div class="slider-field">
+              <div class="slider-meta">
+                <label for="slider-split">Split Wipe</label>
+                <output for="slider-split" id="out-split">Painted</output>
+              </div>
+              <input type="range" id="slider-split" class="slider-cyan" min="0" max="100" step="1" value="0" aria-label="Raw mesh to 3D brushstroke split wipe" aria-valuetext="100% 3D brushstrokes" />
+            </div>
+
+            <div class="slider-field">
+              <div class="slider-meta">
+                <label for="slider-explode">3D Shell Explode</label>
+                <output for="slider-explode" id="out-explode">0%</output>
+              </div>
+              <input type="range" id="slider-explode" min="0" max="100" step="1" value="0" aria-label="3D brushstroke shell explode" aria-valuetext="0%" />
+            </div>
+
+            <div class="slider-field">
+              <div class="slider-meta">
+                <label for="slider-dusk">Lighting</label>
+                <output for="slider-dusk" id="out-dusk">Daylight</output>
+              </div>
+              <input type="range" id="slider-dusk" min="0" max="100" step="1" value="0" aria-label="Daylight to twilight lighting" aria-valuetext="Daylight" />
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('hud') === '0') {
+      document.body.classList.add('hud-hidden');
+    }
+
+    const renderer = new THREE.WebGLRenderer({
+      antialias: true,
+      preserveDrawingBuffer: true,
+      powerPreference: 'high-performance',
+    });
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.NoToneMapping;
+    renderer.domElement.id = 'webgl-stage';
+    renderer.domElement.setAttribute('aria-label', 'Interactive 3D Brushstroke Otter Shrine WebGL2 canvas');
+    document.body.prepend(renderer.domElement);
+
+    const isWebGL2 = renderer.capabilities.isWebGL2;
+    const hasHalfFloatRT = isWebGL2 && Boolean(
+      renderer.extensions.get('EXT_color_buffer_float') ||
+      renderer.extensions.get('EXT_color_buffer_half_float')
+    );
+    const rtSamples = isWebGL2 ? 4 : 0;
+
+    const plainRT = new THREE.WebGLRenderTarget(1, 1, { samples: rtSamples });
+    const paintRT = new THREE.WebGLRenderTarget(1, 1, {
+      samples: rtSamples,
+      type: hasHalfFloatRT ? THREE.HalfFloatType : THREE.UnsignedByteType,
+    });
+
+    const camera = new THREE.PerspectiveCamera(35, window.innerWidth / Math.max(window.innerHeight, 1), 0.15, 120);
+
+    function makeRng(seed = 202612) {
+      let s = seed >>> 0;
+      return () => {
+        s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
+        return s / 4294967296;
+      };
+    }
+    const rng = makeRng(20261204);
+
+    // ------------------------------------------------------------------ Procedural Filbert/Chisel Gouache + Bristle Normal Atlas
+    function makeSurfaceDabAtlas() {
+      // 2x2 atlas of confident loaded filbert/chisel gouache brush planes + matching tangent-space bristle normal map!
+      const S = 512;
+      const cCol = document.createElement('canvas');
+      cCol.width = S; cCol.height = S;
+      const ctx = cCol.getContext('2d');
+
+      const cH = document.createElement('canvas');
+      cH.width = S; cH.height = S;
+      const hCtx = cH.getContext('2d');
+      hCtx.fillStyle = '#000000';
+      hCtx.fillRect(0, 0, S, S);
+
+      const r = makeRng(407);
+      for (let tile = 0; tile < 4; tile++) {
+        const ox = (tile % 2) * 256 + 128;
+        const oy = Math.floor(tile / 2) * 256 + 128;
+
+        // Paint coherent filbert/chisel gouache plane (rounded rectangle silhouette with feathered brush ends)
+        const drawStrokeBody = (targetCtx, isHeight) => {
+          targetCtx.save();
+          targetCtx.translate(ox, oy);
+          // Broad loaded base plane
+          const rx = 96 + (tile % 2) * 6;
+          const ry = 56 + Math.floor(tile / 2) * 4;
+          const grad = targetCtx.createRadialGradient(0, 0, 14, 0, 0, 102);
+          if (isHeight) {
+            grad.addColorStop(0.0, 'rgba(185,185,185,1.0)');
+            grad.addColorStop(0.68, 'rgba(235,235,235,0.95)'); // raised impasto paint rim!
+            grad.addColorStop(0.88, 'rgba(140,140,140,0.65)');
+            grad.addColorStop(1.0, 'rgba(0,0,0,0.0)');
+          } else {
+            grad.addColorStop(0.0, 'rgba(250,250,250,0.99)');
+            grad.addColorStop(0.84, 'rgba(244,244,244,0.98)');
+            grad.addColorStop(0.95, 'rgba(236,236,236,0.62)');
+            grad.addColorStop(1.0, 'rgba(230,230,230,0.0)');
+          }
+          targetCtx.fillStyle = grad;
+          targetCtx.beginPath();
+          targetCtx.roundRect(-rx, -ry, rx * 2, ry * 2, ry * 0.72);
+          targetCtx.fill();
+
+          // Coherent horizontal hog-bristle bands along stroke length (tight luminance so zero zebra stripes!)
+          for (let b = 0; b < 24; b++) {
+            const u = (b / 23) - 0.5;
+            const yOff = u * ry * 1.65 + (r() - 0.5) * 3.5;
+            const xHalf = rx * (0.86 + r() * 0.16) * (1.0 - 0.18 * u * u);
+            const lw = 3.5 + r() * 4.5;
+            const bend = (r() - 0.5) * 5.0;
+            if (isHeight) {
+              const hv = b % 2 === 0 ? 250 : 120;
+              targetCtx.strokeStyle = `rgba(${hv},${hv},${hv},0.55)`;
+            } else {
+              const cv = Math.round(240 + (b % 2 === 0 ? 10 : -6) + (r() - 0.5) * 6);
+              targetCtx.strokeStyle = `rgba(${cv},${cv},${cv},0.72)`;
+            }
+            targetCtx.lineWidth = lw;
+            targetCtx.lineCap = 'round';
+            targetCtx.beginPath();
+            targetCtx.moveTo(-xHalf, yOff);
+            targetCtx.quadraticCurveTo(0, yOff + bend, xHalf, yOff + (r() - 0.5) * 3.0);
+            targetCtx.stroke();
+          }
+          targetCtx.restore();
+        };
+
+        drawStrokeBody(ctx, false);
+        drawStrokeBody(hCtx, true);
+      }
+
+      // Convert heightfield canvas to tangent-space normal map via Sobel gradient
+      const hData = hCtx.getImageData(0, 0, S, S).data;
+      const cNorm = document.createElement('canvas');
+      cNorm.width = S; cNorm.height = S;
+      const nCtx = cNorm.getContext('2d');
+      const nImg = nCtx.createImageData(S, S);
+      const out = nImg.data;
+      const getH = (x, y) => hData[((Math.max(0, Math.min(S - 1, y)) * S + Math.max(0, Math.min(S - 1, x))) << 2)] / 255;
+
+      for (let y = 0; y < S; y++) {
+        for (let x = 0; x < S; x++) {
+          const tl = getH(x - 1, y - 1), tc = getH(x, y - 1), tr = getH(x + 1, y - 1);
+          const ml = getH(x - 1, y),                          mr = getH(x + 1, y);
+          const bl = getH(x - 1, y + 1), bc = getH(x, y + 1), br = getH(x + 1, y + 1);
+          const dx = (tr + 2 * mr + br) - (tl + 2 * ml + bl);
+          const dy = (bl + 2 * bc + br) - (tl + 2 * tc + tr);
+          const str = 2.4;
+          let nx = -dx * str, ny = -dy * str, nz = 1.0;
+          const inv = 1.0 / Math.hypot(nx, ny, nz);
+          nx *= inv; ny *= inv; nz *= inv;
+          const idx = (y * S + x) << 2;
+          out[idx + 0] = Math.round((nx * 0.5 + 0.5) * 255);
+          out[idx + 1] = Math.round((ny * 0.5 + 0.5) * 255);
+          out[idx + 2] = Math.round((nz * 0.5 + 0.5) * 255);
+          out[idx + 3] = 255;
+        }
+      }
+      nCtx.putImageData(nImg, 0, 0);
+
+      const colorTex = new THREE.CanvasTexture(cCol);
+      colorTex.needsUpdate = true;
+      const normalTex = new THREE.CanvasTexture(cNorm);
+      normalTex.needsUpdate = true;
+      return { colorTex, normalTex };
+    }
+
+    function makeBlossomClusterAtlas() {
+      const c = document.createElement('canvas');
+      c.width = 512; c.height = 512;
+      const ctx = c.getContext('2d');
+      const r = makeRng(709);
+      for (let tile = 0; tile < 4; tile++) {
+        const ox = (tile % 2) * 256 + 128;
+        const oy = Math.floor(tile / 2) * 256 + 128;
+        ctx.save();
+        for (let i = 0; i < 15; i++) {
+          const ang = (i / 15) * Math.PI * 2 + (r() - 0.5) * 0.5;
+          const dist = 16 + r() * 48;
+          const px = ox + Math.cos(ang) * dist;
+          const py = oy + Math.sin(ang) * dist * 0.9;
+          const rx = 26 + r() * 26;
+          const ry = 18 + r() * 18;
+          const v = Math.round(224 + r() * 31);
+          ctx.save();
+          ctx.translate(px, py);
+          ctx.rotate(ang + (r() - 0.5) * 0.8);
+          ctx.fillStyle = `rgba(${v},${v},${v},${0.88 + r() * 0.12})`;
+          ctx.beginPath();
+          ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+        const g = ctx.createRadialGradient(ox, oy, 8, ox, oy, 62);
+        g.addColorStop(0, 'rgba(255,255,255,0.98)');
+        g.addColorStop(0.7, 'rgba(245,245,245,0.80)');
+        g.addColorStop(1, 'rgba(235,235,235,0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(ox, oy, 62, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.needsUpdate = true;
+      return tex;
+    }
+
+    function makePetalTexture() {
+      // Single delicate painted sakura petal brushstroke!
+      const c = document.createElement('canvas');
+      c.width = 128; c.height = 128;
+      const ctx = c.getContext('2d');
+      ctx.save();
+      ctx.translate(64, 64);
+      const g = ctx.createRadialGradient(0, -8, 6, 0, 0, 52);
+      g.addColorStop(0, 'rgba(255,255,255,0.98)');
+      g.addColorStop(0.7, 'rgba(248,236,240,0.92)');
+      g.addColorStop(1, 'rgba(235,210,220,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.moveTo(0, -48);
+      ctx.bezierCurveTo(36, -34, 42, 20, 8, 46);
+      ctx.lineTo(0, 34);
+      ctx.lineTo(-8, 46);
+      ctx.bezierCurveTo(-42, 20, -36, -34, 0, -48);
+      ctx.fill();
+      ctx.restore();
+      const tex = new THREE.CanvasTexture(c);
+      tex.needsUpdate = true;
+      return tex;
+    }
+
+    function makeCloudBrushTexture() {
+      const c = document.createElement('canvas');
+      c.width = 256; c.height = 256;
+      const ctx = c.getContext('2d');
+      const r = makeRng(823);
+      for (let i = 0; i < 16; i++) {
+        const a = r() * Math.PI * 2;
+        const rad = r() * 44;
+        const x = 128 + Math.cos(a) * rad;
+        const y = 128 + Math.sin(a) * rad * 0.72;
+        const sz = 40 + r() * 44;
+        const g = ctx.createRadialGradient(x, y, sz * 0.1, x, y, sz);
+        g.addColorStop(0, 'rgba(255,255,255,0.72)');
+        g.addColorStop(0.6, 'rgba(248,248,252,0.34)');
+        g.addColorStop(1, 'rgba(240,240,250,0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(x, y, sz, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.needsUpdate = true;
+      return tex;
+    }
+
+    function makeRibbonBrushTexture() {
+      const c = document.createElement('canvas');
+      c.width = 256; c.height = 64;
+      const ctx = c.getContext('2d');
+      const r = makeRng(512);
+      for (let i = 0; i < 18; i++) {
+        const y = 10 + (i / 17) * 44;
+        const lum = Math.round(220 + r() * 35);
+        ctx.strokeStyle = `rgba(${lum},${lum},${lum},${0.75 + r() * 0.25})`;
+        ctx.lineWidth = 3.0 + r() * 3.5;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(8 + r() * 18, y);
+        ctx.lineTo(248 - r() * 18, y + (r() - 0.5) * 4);
+        ctx.stroke();
+      }
+      ctx.globalCompositeOperation = 'destination-in';
+      const gx = ctx.createLinearGradient(0, 0, 256, 0);
+      gx.addColorStop(0, 'rgba(255,255,255,0)');
+      gx.addColorStop(0.08, 'rgba(255,255,255,1)');
+      gx.addColorStop(0.92, 'rgba(255,255,255,1)');
+      gx.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = gx;
+      ctx.fillRect(0, 0, 256, 64);
+      const tex = new THREE.CanvasTexture(c);
+      tex.needsUpdate = true;
+      return tex;
+    }
+
+    const { colorTex: surfaceDabTex, normalTex: surfaceNormTex } = makeSurfaceDabAtlas();
+    const blossomTex = makeBlossomClusterAtlas();
+    const petalTex = makePetalTexture();
+    const cloudTex = makeCloudBrushTexture();
+    const ribbonTex = makeRibbonBrushTexture();
+
+    // ------------------------------------------------------------------ Shared Uniforms
+    const OX = -0.14, OZ = 0.20;
+    const HY = 0.80, HZ = OZ + 0.04;
+    const LX = 1.16, LY = 1.38, LZ = 0.32;
+
+    const sharedU = {
+      uTime: { value: 0 },
+      uDusk: { value: 0 },
+      uExplode: { value: 0 },
+      uSunDir: { value: new THREE.Vector3(0.62, 0.65, 0.44).normalize() },
+      uPearlPos: { value: new THREE.Vector3(OX, 0.08, OZ + 0.52) },
+      uLanternPos: { value: new THREE.Vector3(LX, LY, LZ) },
+      uGlow: { value: 0.30 },
+    };
+
+    // ------------------------------------------------------------------ Scenes
+    const plainScene = new THREE.Scene();
+    plainScene.background = new THREE.Color('#8ea3b7');
+    const plainKey = new THREE.DirectionalLight('#ffffff', 1.65);
+    plainKey.position.set(7, 10, 8);
+    plainScene.add(plainKey);
+    const plainFill = new THREE.DirectionalLight('#c8d8eb', 0.55);
+    plainFill.position.set(-7, 4, -5);
+    plainScene.add(plainFill);
+    plainScene.add(new THREE.HemisphereLight('#dce8f5', '#525c68', 0.92));
+    const plainWireMat = new THREE.MeshBasicMaterial({ color: '#1e293b', wireframe: true, transparent: true, opacity: 0.28 });
+
+    const paintScene = new THREE.Scene();
+
+    // Atmospheric Painterly Backdrop Dome
+    const skyMat = new THREE.ShaderMaterial({
+      side: THREE.BackSide,
+      depthWrite: false,
+      uniforms: { uDusk: sharedU.uDusk, uSunDir: sharedU.uSunDir },
+      vertexShader: `
+        varying vec3 vDir;
+        void main() { vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }
+      `,
+      fragmentShader: `
+        uniform float uDusk;
+        uniform vec3 uSunDir;
+        varying vec3 vDir;
+        void main() {
+          float h = clamp(vDir.y * 0.85 + 0.42, 0.0, 1.0);
+          vec3 dayBot = vec3(0.95, 0.88, 0.78);
+          vec3 dayMid = vec3(0.56, 0.79, 0.90);
+          vec3 dayTop = vec3(0.24, 0.52, 0.82);
+          vec3 dayCol = mix(dayBot, mix(dayMid, dayTop, smoothstep(0.32, 0.92, h)), smoothstep(0.05, 0.62, h));
+
+          vec3 duskBot = vec3(0.76, 0.40, 0.40);
+          vec3 duskMid = vec3(0.22, 0.16, 0.36);
+          vec3 duskTop = vec3(0.05, 0.08, 0.20);
+          vec3 duskCol = mix(duskBot, mix(duskMid, duskTop, smoothstep(0.30, 0.90, h)), smoothstep(0.02, 0.58, h));
+
+          vec3 col = mix(dayCol, duskCol, uDusk);
+          float sunAmt = max(dot(normalize(vDir), normalize(uSunDir)), 0.0);
+          col += mix(vec3(1.0, 0.94, 0.78), vec3(1.0, 0.56, 0.34), uDusk) * pow(sunAmt, 6.0) * 0.30;
+          gl_FragColor = vec4(col, 1.0);
+        }
+      `,
+    });
+    paintScene.add(new THREE.Mesh(new THREE.SphereGeometry(62, 24, 16), skyMat));
+
+    function addPlainMesh(geo, hex, pos = [0, 0, 0], rot = [0, 0, 0], scale = [1, 1, 1], withWire = true) {
+      const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: hex, flatShading: true }));
+      m.position.set(...pos); m.rotation.set(...rot); m.scale.set(...scale);
+      plainScene.add(m);
+      if (withWire) {
+        const w = new THREE.Mesh(geo, plainWireMat);
+        w.position.set(...pos); w.rotation.set(...rot); w.scale.set(scale[0] * 1.005, scale[1] * 1.005, scale[2] * 1.005);
+        plainScene.add(w);
+      }
+      return m;
+    }
+
+    // ------------------------------------------------------------------ Analytic Contact AO Helper
+    function computeContactAO(wp, wn, kind = 'default') {
+      let ao = 1.0;
+      if (kind === 'plinth') {
+        // Rich painterly contact shadow beneath seated otter & bonsai trunk (without crushing to black holes!)
+        const dOtter = Math.hypot(wp.x - OX, wp.z - OZ);
+        if (dOtter < 0.85 && wp.y > -0.95) ao *= 0.56 + 0.44 * Math.min(1, Math.max(0, (dOtter - 0.35) / 0.50));
+        const dTrunk = Math.hypot(wp.x - 0.86, wp.z + 0.56);
+        if (dTrunk < 0.62 && wp.y > -1.05) ao *= 0.62 + 0.38 * Math.min(1, dTrunk / 0.62);
+      } else if (kind === 'otterBody') {
+        if (wp.y < -0.35) ao *= 0.60 + 0.40 * Math.min(1, Math.max(0, (wp.y + 0.78) / 0.43));
+        if (wp.y > 0.14 && wp.y < 0.48 && wp.z > OZ) ao *= 0.78;
+      } else if (kind === 'otterHead') {
+        if (wp.y < HY - 0.22) ao *= 0.80;
+      } else if (kind === 'trunk') {
+        if (wp.y < -0.45) ao *= 0.66;
+        if (wp.y > 1.55) ao *= 0.78;
+      }
+      return Math.max(0.54, Math.min(1.0, ao));
+    }
+
+    // ------------------------------------------------------------------ 3D Brushstroke Collectors (ZERO solid meshes in paintScene!)
+    const surfaceDabs = [];
+    const blossomDabs = [];
+    const ribbonSpecs = [];
+
+    function smoothColor(wp, hexA, hexB) {
+      const u = 0.5 + 0.5 * Math.sin(wp.x * 2.4 + wp.y * 1.9) * Math.cos(wp.z * 2.2);
+      return new THREE.Color(hexA).lerp(new THREE.Color(hexB), u);
+    }
+
+    function pushSurfaceDab({ pos, norm, tang, w, h, color, shadow, layer = 0.5, explodeDist = 0.85, delay = 0.0, ao = 1.0, spec = 0.26 }) {
+      const n = norm.clone().normalize();
+      let t = tang ? tang.clone() : new THREE.Vector3(0, 1, 0).cross(n);
+      if (t.lengthSq() < 1e-4) t = new THREE.Vector3(1, 0, 0).cross(n);
+      t.normalize();
+      const idx = surfaceDabs.length;
+      const nOff = layer < 0.25
+        ? (-0.024 + ((idx % 11) - 5) * 0.0008)
+        : (0.008 + ((idx % 13) - 6) * 0.0009);
+      const p = pos.clone().addScaledVector(n, nOff);
+      surfaceDabs.push({
+        pos: p, norm: n, tang: t, w, h,
+        tile: Math.floor(rng() * 4),
+        layer,
+        color: color instanceof THREE.Color ? color : new THREE.Color(color),
+        shadow: shadow instanceof THREE.Color ? shadow : new THREE.Color(shadow),
+        explodeDist: explodeDist * (0.82 + rng() * 0.34),
+        delay,
+        spin: (rng() - 0.5) * 3.2,
+        seed: rng() * 6.283,
+        ao,
+        spec,
+      });
+    }
+
+    // Analytic Ellipsoid Painter (Broad Underpainting Planes + Directional Impasto Accent Planes!)
+    function paintEllipsoid({
+      center, radii, rot = [0, 0, 0], count, dabW, dabH,
+      colorFn, shadowFn, plainHex, aoKind = 'default', spec = 0.26,
+      flowMode = 'lat', explodeBase = 0.54, explodeTop = 0.96, layerOverride = null, addPlain = true,
+      thetaRange = [0, Math.PI * 2], phiRange = [0.06, Math.PI - 0.06],
+    }) {
+      const [cx, cy, cz] = center;
+      const [rx, ry, rz] = radii;
+      const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(...rot));
+
+      if (addPlain) {
+        addPlainMesh(new THREE.IcosahedronGeometry(1.0, 1), plainHex, center, rot, radii, true);
+      }
+
+      const golden = Math.PI * (3 - Math.sqrt(5));
+      for (let pass = 0; pass < 2; pass++) {
+        // Big-to-small hierarchy: Pass 0 = broad flat chisel planes, Pass 1 = directional impasto accents
+        const nPass = pass === 0 ? Math.round(count * 0.56) : Math.round(count * 0.44);
+        const layer = layerOverride !== null ? layerOverride : (pass === 0 ? 0.0 : 0.5);
+        const szMult = pass === 0 ? 1.72 : 0.94;
+        const expDist = pass === 0 ? explodeBase : explodeTop;
+        const delay = pass === 0 ? 0.22 : 0.07;
+
+        for (let i = 0; i < nPass; i++) {
+          const u = (i + 0.5 + (rng() - 0.5) * 0.38) / nPass;
+          const phi = phiRange[0] + u * (phiRange[1] - phiRange[0]);
+          const theta = thetaRange[0] + ((i * golden + pass * 1.7 + (rng() - 0.5) * 0.28) % (thetaRange[1] - thetaRange[0]));
+          const sp = Math.sin(phi), cp = Math.cos(phi);
+          const ct = Math.cos(theta), st = Math.sin(theta);
+
+          const lp = new THREE.Vector3(rx * sp * ct, ry * cp, rz * sp * st);
+          const ln = new THREE.Vector3(sp * ct / rx, cp / ry, sp * st / rz).normalize();
+          let lt = flowMode === 'vert'
+            ? new THREE.Vector3(rx * cp * ct, -ry * sp, rz * cp * st).normalize()
+            : new THREE.Vector3(-rx * st, 0, rz * ct).normalize();
+
+          const wp = lp.clone().applyQuaternion(q).add(new THREE.Vector3(cx, cy, cz));
+          const wn = ln.clone().applyQuaternion(q).normalize();
+          const wt = lt.clone().applyQuaternion(q).normalize();
+          if (pass === 1) wt.applyAxisAngle(wn, (rng() - 0.5) * 0.24);
+
+          const col = typeof colorFn === 'function' ? colorFn(lp, ln, wp, wn, pass) : colorFn;
+          const sh = typeof shadowFn === 'function' ? shadowFn(lp, ln, wp, wn, pass) : shadowFn;
+          if (!col) continue;
+
+          pushSurfaceDab({
+            pos: wp, norm: wn, tang: wt,
+            w: dabW * szMult * (0.90 + rng() * 0.22),
+            h: dabH * szMult * (0.90 + rng() * 0.22),
+            color: col, shadow: sh, layer,
+            explodeDist: expDist, delay,
+            ao: computeContactAO(wp, wn, aoKind),
+            spec,
+          });
+        }
+      }
+    }
+
+    function paintBox({ center, size, rot = [0, 0, 0], density = 34, dabW = 0.24, dabH = 0.15, colorFn, shadowFn, plainHex }) {
+      const [cx, cy, cz] = center;
+      const [sx, sy, sz] = size;
+      const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(...rot));
+      addPlainMesh(new THREE.BoxGeometry(sx, sy, sz), plainHex, center, rot, [1, 1, 1], true);
+
+      const faces = [
+        { n: [0, 1, 0], u: [1, 0, 0], v: [0, 0, 1], du: sx, dv: sz, off: sy * 0.5 },
+        { n: [0, -1, 0], u: [1, 0, 0], v: [0, 0, -1], du: sx, dv: sz, off: sy * 0.5 },
+        { n: [0, 0, 1], u: [1, 0, 0], v: [0, 1, 0], du: sx, dv: sy, off: sz * 0.5 },
+        { n: [0, 0, -1], u: [-1, 0, 0], v: [0, 1, 0], du: sx, dv: sy, off: sz * 0.5 },
+        { n: [1, 0, 0], u: [0, 0, -1], v: [0, 1, 0], du: sz, dv: sy, off: sx * 0.5 },
+        { n: [-1, 0, 0], u: [0, 0, 1], v: [0, 1, 0], du: sz, dv: sy, off: sx * 0.5 },
+      ];
+      for (const f of faces) {
+        const nDabs = Math.max(8, Math.round(f.du * f.dv * density));
+        const fn = new THREE.Vector3(...f.n), fu = new THREE.Vector3(...f.u), fv = new THREE.Vector3(...f.v);
+        for (let i = 0; i < nDabs; i++) {
+          const lp = fn.clone().multiplyScalar(f.off).addScaledVector(fu, (rng() - 0.5) * f.du * 0.94).addScaledVector(fv, (rng() - 0.5) * f.dv * 0.94);
+          const wp = lp.clone().applyQuaternion(q).add(new THREE.Vector3(cx, cy, cz));
+          const wn = fn.clone().applyQuaternion(q).normalize();
+          const wt = fu.clone().applyQuaternion(q).applyAxisAngle(wn, (rng() - 0.5) * 0.18).normalize();
+          const isTop = i % 2 === 0;
+          pushSurfaceDab({
+            pos: wp, norm: wn, tang: wt,
+            w: dabW * (isTop ? 0.92 : 1.32), h: dabH * (isTop ? 0.92 : 1.32),
+            color: typeof colorFn === 'function' ? colorFn(lp, fn, wp, wn) : colorFn,
+            shadow: typeof shadowFn === 'function' ? shadowFn(lp, fn, wp, wn) : shadowFn,
+            layer: isTop ? 0.5 : 0.0,
+            explodeDist: isTop ? 0.92 : 0.52,
+            delay: isTop ? 0.08 : 0.22,
+            ao: 0.88, spec: 0.22,
+          });
+        }
+      }
+    }
+
+    function paintTube({ pts, r0, r1, rings, perRing, dabW, dabH, colorFn, shadowFn, plainHex, aoKind = 'trunk' }) {
+      const curve = new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p)));
+      const tGeo = new THREE.TubeGeometry(curve, 14, (r0 + r1) * 0.5, 7, false);
+      const tPos = tGeo.attributes.position;
+      for (let i = 0; i < tPos.count; i++) {
+        const ringIdx = Math.floor(i / 8);
+        const u = Math.min(1, ringIdx / 14);
+        const cPt = curve.getPoint(u);
+        const sc = (r0 * (1 - u) + r1 * u) / ((r0 + r1) * 0.5);
+        tPos.setXYZ(i, cPt.x + (tPos.getX(i) - cPt.x) * sc, cPt.y + (tPos.getY(i) - cPt.y) * sc, cPt.z + (tPos.getZ(i) - cPt.z) * sc);
+      }
+      tGeo.computeVertexNormals();
+      addPlainMesh(tGeo, plainHex, [0, 0, 0], [0, 0, 0], [1, 1, 1], true);
+
+      const frames = curve.computeFrenetFrames(rings, false);
+      for (let i = 0; i <= rings; i++) {
+        const u = i / rings;
+        const cPt = curve.getPoint(u);
+        const rad = r0 * (1 - u) + r1 * u;
+        const T = frames.tangents[i], N = frames.normals[i], B = frames.binormals[i];
+        const nRing = Math.max(6, Math.round(perRing * (0.45 + 0.55 * (rad / Math.max(r0, 0.05)))));
+        for (let k = 0; k < nRing; k++) {
+          const ang = (k / nRing) * Math.PI * 2 + i * 0.45 + (rng() - 0.5) * 0.2;
+          const out = N.clone().multiplyScalar(Math.cos(ang)).addScaledVector(B, Math.sin(ang)).normalize();
+          const wp = cPt.clone().addScaledVector(out, rad);
+          const wt = T.clone().applyAxisAngle(out, (rng() - 0.5) * 0.16).normalize();
+          const isImpasto = k % 2 === 0;
+          pushSurfaceDab({
+            pos: wp, norm: out, tang: wt,
+            w: dabW * (isImpasto ? 0.96 : 1.38) * (0.55 + 0.55 * (rad / Math.max(r0, 0.05))),
+            h: dabH * (isImpasto ? 0.96 : 1.38) * (0.55 + 0.55 * (rad / Math.max(r0, 0.05))),
+            color: typeof colorFn === 'function' ? colorFn(u, wp, out) : colorFn,
+            shadow: typeof shadowFn === 'function' ? shadowFn(u, wp, out) : shadowFn,
+            layer: isImpasto ? 0.5 : 0.0,
+            explodeDist: isImpasto ? 0.96 : 0.52,
+            delay: isImpasto ? 0.07 : 0.21,
+            ao: computeContactAO(wp, out, aoKind),
+            spec: 0.20,
+          });
+        }
+      }
+    }
+
+    function addRibbonStroke({ pts, w0 = 0.04, w1 = 0.015, color = '#241a1e', shadow = '#140e16', jitter = 0.012, segs = 14, explodeDist = 1.05, expDirOverride = null, delay = 0.0, emissive = 0.0 }) {
+      const curve = new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p)));
+      const sampled = [];
+      for (let i = 0; i <= segs; i++) {
+        const u = i / segs;
+        const p = curve.getPoint(u);
+        const env = Math.sin(u * Math.PI);
+        p.x += (rng() - 0.5) * jitter * env;
+        p.y += (rng() - 0.5) * jitter * env;
+        p.z += (rng() - 0.5) * jitter * env;
+        sampled.push(p);
+      }
+      const center = sampled[Math.floor(sampled.length / 2)].clone();
+      const expDir = expDirOverride ? expDirOverride.clone().normalize() : center.clone().sub(new THREE.Vector3(0, 0.35, 0)).normalize();
+      if (expDir.lengthSq() < 0.01) expDir.set(0, 1, 0);
+      ribbonSpecs.push({
+        pts: sampled, w0, w1,
+        color: new THREE.Color(color), shadow: new THREE.Color(shadow),
+        expDir, explodeDist: explodeDist * (0.85 + rng() * 0.30), delay, emissive,
+      });
+    }
+
+    // ------------------------------------------------------------------ SCULPT THE v2 OTTER SHRINE BONSAI ASSET!
+
+    // ==== 1. Layered Floating Mossy River-Stone Island Plinth (smooth cohesive pigment field!)
+    paintEllipsoid({
+      center: [0.0, -1.16, 0.0],
+      radii: [1.72, 0.56, 1.56],
+      count: 660, dabW: 0.34, dabH: 0.21,
+      plainHex: '#6c7c6a', aoKind: 'plinth', spec: 0.22,
+      explodeBase: 0.48, explodeTop: 0.88,
+      colorFn: (lp, ln, wp) => {
+        if (ln.y > 0.34) return smoothColor(wp, '#679943', '#79ad4f');
+        if (ln.y > 0.08) return smoothColor(wp, '#677564', '#778172');
+        return smoothColor(wp, '#5b6372', '#68707e');
+      },
+      shadowFn: (lp, ln) => ln.y > 0.25 ? '#1e423a' : '#252c42',
+    });
+
+    paintEllipsoid({
+      center: [0.05, -1.55, -0.05],
+      radii: [1.22, 0.36, 1.12],
+      count: 220, dabW: 0.32, dabH: 0.20,
+      plainHex: '#565d68', explodeBase: 0.52, explodeTop: 0.90, spec: 0.18,
+      colorFn: (lp, ln, wp, wn, pass) => pass === 0 ? '#505868' : '#5d6574',
+      shadowFn: () => '#1d2438',
+    });
+
+    // Two mini mossy stone steps
+    paintBox({
+      center: [-0.12, -0.82, 1.38], size: [0.92, 0.17, 0.40], rot: [0, -0.08, 0],
+      density: 38, dabW: 0.22, dabH: 0.14, plainHex: '#848990',
+      colorFn: (lp, fn) => fn.y > 0.5 ? (rng() > 0.55 ? '#879874' : '#9b9a90') : '#888a86',
+      shadowFn: () => '#2c364c',
+    });
+    paintBox({
+      center: [-0.10, -1.02, 1.72], size: [0.96, 0.17, 0.42], rot: [0, -0.04, 0],
+      density: 38, dabW: 0.22, dabH: 0.14, plainHex: '#7d828a',
+      colorFn: (lp, fn) => fn.y > 0.5 ? (rng() > 0.5 ? '#819a64' : '#94938b') : '#7f8388',
+      shadowFn: () => '#273148',
+    });
+
+    // Three flanking mossy river boulders (clean smooth stone + moss cap!)
+    const rocks = [
+      { c: [-1.18, -0.68, 0.72], r: [0.42, 0.28, 0.36], rot: [0.1, 0.5, 0.08] },
+      { c: [1.14, -0.66, 0.68],  r: [0.46, 0.30, 0.38], rot: [-0.08, -0.4, 0.12] },
+      { c: [-1.22, -0.74, -0.68], r: [0.48, 0.34, 0.42], rot: [0.12, 0.9, -0.08] },
+    ];
+    for (const rk of rocks) {
+      paintEllipsoid({
+        center: rk.c, radii: rk.r, rot: rk.rot, count: 155, dabW: 0.22, dabH: 0.15,
+        plainHex: '#787d84', explodeBase: 0.55, explodeTop: 0.94, spec: 0.26,
+        colorFn: (lp, ln, wp) => ln.y > 0.40
+          ? smoothColor(wp, '#6ca244', '#7eb24e')
+          : smoothColor(wp, '#7b7f82', '#898c88'),
+        shadowFn: (lp, ln) => ln.y > 0.40 ? '#1f4438' : '#2a3348',
+      });
+    }
+
+    // ==== 2. HERO ADORABLE PAINTED OTTER GUARDIAN (Watertight smooth unified fur + expressive face + gold bell!)
+    paintEllipsoid({
+      center: [OX, -0.12, OZ],
+      radii: [0.58, 0.68, 0.54],
+      count: 920, dabW: 0.185, dabH: 0.115,
+      plainHex: '#8d7462', aoKind: 'otterBody', spec: 0.30,
+      explodeBase: 0.46, explodeTop: 0.86,
+      colorFn: (lp, ln, wp) => {
+        const belly = ln.z > 0.40 && Math.abs(lp.x) < 0.36 && lp.y < 0.40;
+        if (belly) return smoothColor(wp, '#edd8b6', '#f5e5c8');
+        return smoothColor(wp, '#93684a', '#9f7352');
+      },
+      shadowFn: (lp, ln) => (ln.z > 0.40 && Math.abs(lp.x) < 0.36) ? '#8a6d6c' : '#3a263a',
+    });
+
+    paintEllipsoid({
+      center: [OX, HY, HZ],
+      radii: [0.50, 0.43, 0.46],
+      count: 880, dabW: 0.145, dabH: 0.092,
+      plainHex: '#987c68', aoKind: 'otterHead', spec: 0.30,
+      explodeBase: 0.48, explodeTop: 0.90,
+      colorFn: (lp, ln, wp) => {
+        const cheekMask = ln.z > 0.44 && lp.y < 0.05 && lp.y > -0.34;
+        if (cheekMask) return smoothColor(wp, '#efdcb9', '#f6e7cb');
+        return smoothColor(wp, '#986d4e', '#a57857');
+      },
+      shadowFn: (lp, ln) => (ln.z > 0.44 && lp.y < 0.05) ? '#8e706e' : '#3d283c',
+    });
+
+    // Plump cream otter snout + glossy dark button nose
+    paintEllipsoid({
+      center: [OX, HY - 0.08, HZ + 0.40],
+      radii: [0.22, 0.145, 0.14],
+      count: 115, dabW: 0.115, dabH: 0.075,
+      plainHex: '#c8baa4', explodeBase: 0.54, explodeTop: 0.95, spec: 0.28,
+      colorFn: (lp, ln, wp, wn, pass) => pass === 0 ? '#f2e2c6' : '#faf0dd',
+      shadowFn: () => '#9c7e76',
+    });
+    paintEllipsoid({
+      center: [OX, HY - 0.02, HZ + 0.52],
+      radii: [0.095, 0.068, 0.065],
+      count: 42, dabW: 0.075, dabH: 0.052,
+      plainHex: '#352f34', explodeBase: 0.62, explodeTop: 1.04, spec: 0.65,
+      colorFn: () => '#2a1f28',
+      shadowFn: () => '#120d16',
+    });
+
+    // Cute rounded otter ears
+    for (const sx of [-1, 1]) {
+      paintEllipsoid({
+        center: [OX + sx * 0.40, HY + 0.28, HZ - 0.02],
+        radii: [0.145, 0.145, 0.10],
+        rot: [0, 0, -sx * 0.22],
+        count: 80, dabW: 0.10, dabH: 0.068,
+        plainHex: '#846858', explodeBase: 0.58, explodeTop: 0.98,
+        colorFn: (lp, ln) => (ln.z > 0.45 && Math.hypot(lp.x, lp.y) < 0.09) ? '#e8b2a2' : '#8b6044',
+        shadowFn: () => '#382436',
+      });
+    }
+
+    // Expressive Glossy Otter Eyes + Double White Catchlights + Eyebrow Tufts + Rosy Cheek Blush!
+    for (const sx of [-1, 1]) {
+      const ex = OX + sx * 0.205, ey = HY + 0.088, ez = HZ + 0.405;
+      addPlainMesh(new THREE.SphereGeometry(0.072, 8, 6), '#242228', [ex, ey, ez], [0, 0, 0], [1, 1.08, 0.8], false);
+      const eyeN = new THREE.Vector3(sx * 0.34, 0.14, 0.93).normalize();
+      const eyeT = new THREE.Vector3(1, 0, 0);
+      // Glossy round espresso-black button eye (aspect-compensated for horizontal filbert dab!)
+      pushSurfaceDab({ pos: new THREE.Vector3(ex, ey, ez + 0.012), norm: eyeN, tang: eyeT, w: 0.145, h: 0.235, color: '#221824', shadow: '#0f0a14', layer: 0.0, explodeDist: 0.68, delay: 0.14, spec: 0.75 });
+      pushSurfaceDab({ pos: new THREE.Vector3(ex, ey, ez + 0.024), norm: eyeN, tang: eyeT, w: 0.135, h: 0.220, color: '#17101c', shadow: '#0b0710', layer: 0.5, explodeDist: 0.95, delay: 0.05, spec: 0.85 });
+      // Main upper-right catchlight + tiny lower-left bounce sparkle!
+      pushSurfaceDab({ pos: new THREE.Vector3(ex + 0.024, ey + 0.032, ez + 0.052), norm: eyeN, tang: eyeT, w: 0.044, h: 0.072, color: '#ffffff', shadow: '#f4f8ff', layer: 1.0, explodeDist: 1.06, delay: 0.0 });
+      pushSurfaceDab({ pos: new THREE.Vector3(ex - 0.022, ey - 0.026, ez + 0.050), norm: eyeN, tang: eyeT, w: 0.024, h: 0.040, color: '#fff8ec', shadow: '#f0e8ff', layer: 1.0, explodeDist: 1.08, delay: 0.0 });
+
+      // Warm cute eyebrow tuft dabs
+      const browN = new THREE.Vector3(sx * 0.28, 0.42, 0.86).normalize();
+      const browT = new THREE.Vector3(1, -sx * 0.25, 0).normalize();
+      pushSurfaceDab({ pos: new THREE.Vector3(ex - sx * 0.01, ey + 0.145, ez - 0.02), norm: browN, tang: browT, w: 0.115, h: 0.048, color: '#cfa77e', shadow: '#6b4846', layer: 0.5, explodeDist: 0.98, delay: 0.04 });
+
+      // Soft rosy coral-peach cheek blush dab!
+      const blushN = new THREE.Vector3(sx * 0.52, -0.05, 0.85).normalize();
+      pushSurfaceDab({ pos: new THREE.Vector3(OX + sx * 0.295, HY - 0.035, HZ + 0.355), norm: blushN, tang: eyeT, w: 0.135, h: 0.088, color: '#ec928c', shadow: '#8c4e5c', layer: 0.5, explodeDist: 0.94, delay: 0.06, spec: 0.18 });
+    }
+
+    // Iconic Vermilion Japanese Shrine Bib (Yodarekake) + Gleaming Gold Suzu Bell!
+    paintEllipsoid({
+      center: [OX, 0.35, OZ + 0.24],
+      radii: [0.46, 0.28, 0.38],
+      rot: [0.22, 0, 0],
+      count: 250, dabW: 0.16, dabH: 0.105,
+      plainHex: '#b85046', explodeBase: 0.54, explodeTop: 0.96, spec: 0.32,
+      phiRange: [0.85, Math.PI - 0.15],
+      colorFn: (lp, ln, wp, wn, pass) => lp.y < -0.17 ? '#f2c04c' : (pass === 0 ? '#d23828' : '#e44832'),
+      shadowFn: (lp) => lp.y < -0.17 ? '#804c18' : '#58162a',
+    });
+
+    // Gleaming Gold Shrine Bell (Suzu) pinned to front of red bib!
+    const bellPos = [OX, 0.33, OZ + 0.58];
+    paintEllipsoid({
+      center: bellPos, radii: [0.095, 0.095, 0.095], count: 48, dabW: 0.075, dabH: 0.055,
+      plainHex: '#dcb652', explodeBase: 0.65, explodeTop: 1.08, spec: 0.85,
+      colorFn: (lp) => lp.y < -0.035 ? '#3a2216' : '#ffd85e',
+      shadowFn: () => '#9c621c',
+    });
+    // Tiny specular highlight dab on gold bell
+    pushSurfaceDab({ pos: new THREE.Vector3(bellPos[0] + 0.03, bellPos[1] + 0.035, bellPos[2] + 0.088), norm: new THREE.Vector3(0.3, 0.4, 0.86).normalize(), tang: new THREE.Vector3(1, 0, 0), w: 0.044, h: 0.036, color: '#fff8c8', shadow: '#ffe898', layer: 1.0, explodeDist: 1.12, delay: 0.0 });
+
+    // Plump folded otter paws + back feet + curled tail
+    for (const sx of [-1, 1]) {
+      paintEllipsoid({
+        center: [OX + sx * 0.29, 0.04, OZ + 0.44],
+        radii: [0.16, 0.125, 0.18], rot: [0.15, -sx * 0.38, sx * 0.2],
+        count: 95, dabW: 0.115, dabH: 0.075, plainHex: '#8d7260', explodeBase: 0.56, explodeTop: 0.96,
+        colorFn: (lp, ln, wp, wn, pass) => pass === 0 ? '#8c6244' : '#9c6f50',
+        shadowFn: () => '#3c2638',
+      });
+      paintEllipsoid({
+        center: [OX + sx * 0.38, -0.60, OZ + 0.38],
+        radii: [0.19, 0.11, 0.24], rot: [0, sx * 0.35, 0],
+        count: 85, dabW: 0.12, dabH: 0.08, plainHex: '#7d6658', explodeBase: 0.54, explodeTop: 0.92,
+        colorFn: () => '#825b42', shadowFn: () => '#342234',
+      });
+    }
+
+    paintTube({
+      pts: [
+        [OX - 0.18, -0.52, OZ - 0.42],
+        [OX - 0.66, -0.58, OZ - 0.22],
+        [OX - 0.82, -0.58, OZ + 0.25],
+        [OX - 0.56, -0.56, OZ + 0.62],
+      ],
+      r0: 0.24, r1: 0.09, rings: 15, perRing: 11,
+      dabW: 0.16, dabH: 0.105, plainHex: '#846a5a', aoKind: 'otterBody',
+      colorFn: () => rng() > 0.5 ? '#8e6346' : '#7f563c',
+      shadowFn: () => '#362234',
+    });
+
+    // Glowing Golden Lantern Pearl held by the otter (smooth luminous ivory-gold dabs!)
+    paintEllipsoid({
+      center: [OX, 0.08, OZ + 0.52],
+      radii: [0.21, 0.21, 0.21],
+      count: 170, dabW: 0.092, dabH: 0.074,
+      plainHex: '#e2cc82', layerOverride: 1.0, explodeBase: 0.62, explodeTop: 1.05,
+      colorFn: (lp) => Math.abs(lp.y) < 0.09 ? '#fff6cc' : '#ffdc76',
+      shadowFn: () => '#f4a836',
+    });
+
+    // ==== 3. ARCHING GNARLED MINIATURE SAKURA BONSAI TREE
+    paintTube({
+      pts: [
+        [0.86, -0.82, -0.56],
+        [1.06, -0.05, -0.52],
+        [0.98, 0.92, -0.36],
+        [0.52, 1.72, -0.18],
+        [-0.24, 2.18, -0.02],
+      ],
+      r0: 0.30, r1: 0.11, rings: 24, perRing: 18,
+      dabW: 0.24, dabH: 0.16, plainHex: '#635348',
+      colorFn: () => rng() > 0.5 ? '#6d4e3e' : '#5b4137',
+      shadowFn: () => '#241b2c',
+    });
+    paintTube({
+      pts: [[0.92, 1.05, -0.34], [1.24, 1.56, -0.02], [1.26, 1.82, 0.34]],
+      r0: 0.15, r1: 0.06, rings: 12, perRing: 10,
+      dabW: 0.16, dabH: 0.09, plainHex: '#5c4d42',
+      colorFn: () => '#65483a', shadowFn: () => '#221a2a',
+    });
+    paintTube({
+      pts: [[0.36, 1.78, -0.16], [-0.38, 2.24, 0.12], [-1.02, 2.20, 0.24]],
+      r0: 0.14, r1: 0.055, rings: 12, perRing: 10,
+      dabW: 0.15, dabH: 0.085, plainHex: '#5c4d42',
+      colorFn: () => '#64473a', shadowFn: () => '#221a2a',
+    });
+
+    // Hanging Delicate Glowing Paper Chochin Lantern (fine smooth ivory-amber dabs + thin dark lacquer caps!)
+    paintEllipsoid({
+      center: [LX, LY, LZ], radii: [0.16, 0.21, 0.16], count: 165, dabW: 0.076, dabH: 0.068,
+      plainHex: '#dec880', layerOverride: 1.0, explodeBase: 0.68, explodeTop: 1.12,
+      colorFn: (lp) => Math.abs(lp.y) > 0.175 ? '#3e2624' : (Math.abs(lp.y) < 0.08 ? '#fff6cc' : '#ffd872'),
+      shadowFn: () => '#f09c32',
+    });
+
+    // ==== 4. 2,840 FLUFFED 3D SAKURA BLOSSOM & MOSS BRUSHSTROKES (Controlled Shell Explode!)
+    const blossomDomes = [
+      { c: [-0.28, 2.48, -0.02], rx: 1.02, ry: 0.64, rz: 0.92, n: 620, kind: 0 },
+      { c: [-1.05, 2.28, 0.22],  rx: 0.78, ry: 0.52, rz: 0.72, n: 440, kind: 0 },
+      { c: [0.58,  2.36, -0.26], rx: 0.88, ry: 0.58, rz: 0.80, n: 500, kind: 0 },
+      { c: [1.22,  2.02, 0.24],  rx: 0.72, ry: 0.48, rz: 0.66, n: 380, kind: 0 },
+      { c: [-0.08, 2.20, -0.78], rx: 0.80, ry: 0.54, rz: 0.72, n: 360, kind: 0 },
+      { c: [-0.95, -0.68, -0.18], rx: 0.54, ry: 0.26, rz: 0.50, n: 180, kind: 1 },
+      { c: [0.78,  -0.66, 0.22],  rx: 0.56, ry: 0.26, rz: 0.48, n: 180, kind: 1 },
+      { c: [0.35,  -0.66, -0.82], rx: 0.62, ry: 0.28, rz: 0.52, n: 180, kind: 1 },
+    ];
+
+    const plainBlossomGeo = new THREE.IcosahedronGeometry(1.0, 1);
+    for (const d of blossomDomes) {
+      addPlainMesh(plainBlossomGeo, d.kind === 0 ? '#c498a4' : '#65885c', d.c, [0, 0, 0], [d.rx * 0.9, d.ry * 0.9, d.rz * 0.9], true);
+      for (let k = 0; k < d.n; k++) {
+        const u = rng(), v = rng();
+        const theta = u * Math.PI * 2;
+        const phi = Math.acos(2 * v - 1);
+        const rad = (d.kind === 1 ? 0.22 : 0.36) + Math.pow(rng(), 0.48) * (d.kind === 1 ? 0.80 : 0.68);
+        const sx = Math.sin(phi) * Math.cos(theta), sy = Math.cos(phi), sz = Math.sin(phi) * Math.sin(theta);
+
+        const wx = d.c[0] + sx * d.rx * rad;
+        const wy = d.c[1] + sy * d.ry * rad;
+        const wz = d.c[2] + sz * d.rz * rad;
+        const nx = sx, ny = sy + 0.34, nz = sz;
+        const nLen = Math.hypot(nx, ny, nz) || 1;
+        const ao = 0.38 + 0.62 * Math.min(1, Math.max(0, (rad - 0.28) / 0.72)) * (0.65 + 0.35 * (sy * 0.5 + 0.5));
+        const expDir = new THREE.Vector3(wx, wy - 0.45, wz).normalize();
+
+        blossomDabs.push({
+          pos: [wx, wy, wz],
+          norm: [nx / nLen, ny / nLen, nz / nLen],
+          size: (d.kind === 0 ? 0.36 : 0.24) * (0.74 + rng() * 0.60),
+          rot: rng() * Math.PI * 2,
+          tile: Math.floor(rng() * 4),
+          ao, tint: rng(), kind: d.kind,
+          expDir: [expDir.x, expDir.y, expDir.z],
+          // Controlled gallery shell explode (keeps full sakura crown cleanly inside 4:5 frame!)
+          expDist: (d.kind === 0 ? 0.96 : 0.82) * (0.78 + rng() * 0.42),
+        });
+      }
+    }
+
+    // ==== 5. CURVED 3D WRIST-PHYSICS BRUSHSTROKE RIBBONS (Refined, Zero Stick Cage!)
+    for (const sx of [-1, 1]) {
+      for (let w = 0; w < 3; w++) {
+        const yOff = -0.05 - w * 0.045;
+        addRibbonStroke({
+          pts: [
+            [OX + sx * 0.14, HY + yOff, HZ + 0.48],
+            [OX + sx * 0.32, HY + yOff - 0.015 * w, HZ + 0.50],
+            [OX + sx * 0.48, HY + yOff - 0.05 - 0.02 * w, HZ + 0.42],
+          ],
+          w0: 0.017, w1: 0.007, color: '#2b1e24', shadow: '#160f16', jitter: 0.005, segs: 10, explodeDist: 1.05,
+        });
+      }
+    }
+    // Cute curved otter smile
+    addRibbonStroke({
+      pts: [[OX - 0.10, HY - 0.11, HZ + 0.50], [OX - 0.04, HY - 0.145, HZ + 0.53], [OX, HY - 0.115, HZ + 0.54], [OX + 0.04, HY - 0.145, HZ + 0.53], [OX + 0.10, HY - 0.11, HZ + 0.50]],
+      w0: 0.018, w1: 0.018, color: '#332026', shadow: '#1a1018', jitter: 0.003, segs: 12, explodeDist: 1.02,
+    });
+    // Hanging lantern cord + red silk tassel
+    addRibbonStroke({
+      pts: [[1.20, 1.80, 0.32], [1.18, 1.66, 0.32], [LX, LY + 0.21, LZ]],
+      w0: 0.022, w1: 0.018, color: '#3b2626', shadow: '#1b1116', jitter: 0.005, segs: 8, explodeDist: 1.08,
+    });
+    addRibbonStroke({
+      pts: [[LX, LY - 0.21, LZ], [LX - 0.02, LY - 0.36, LZ + 0.02], [LX + 0.03, LY - 0.50, LZ + 0.04]],
+      w0: 0.034, w1: 0.012, color: '#e04230', shadow: '#621828', jitter: 0.009, segs: 10, explodeDist: 1.12,
+    });
+    // Shrine bib gold cord ribbon
+    addRibbonStroke({
+      pts: [
+        [OX - 0.38, 0.48, OZ + 0.26],
+        [OX - 0.20, 0.42, OZ + 0.46],
+        [OX + 0.0, 0.40, OZ + 0.50],
+        [OX + 0.20, 0.42, OZ + 0.46],
+        [OX + 0.38, 0.48, OZ + 0.26],
+      ],
+      w0: 0.030, w1: 0.030, color: '#f6c854', shadow: '#8a581c', jitter: 0.007, segs: 16, explodeDist: 1.04,
+    });
+
+    // 14 localized curved bark-groove accents (with radial outward fan-out so zero vertical stick cage!)
+    const trunkCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0.86, -0.82, -0.56),
+      new THREE.Vector3(1.06, -0.05, -0.52),
+      new THREE.Vector3(0.98, 0.92, -0.36),
+      new THREE.Vector3(0.52, 1.72, -0.18),
+    ]);
+    for (let i = 0; i < 14; i++) {
+      const ang = (i / 14) * Math.PI * 2 + (rng() - 0.5) * 0.25;
+      const u0 = 0.06 + rng() * 0.42;
+      const u1 = Math.min(0.96, u0 + 0.36 + rng() * 0.18);
+      const pts = [];
+      for (let s = 0; s <= 4; s++) {
+        const u = u0 + (s / 4) * (u1 - u0);
+        const c = trunkCurve.getPoint(u);
+        const rad = 0.30 * (1 - u) + 0.14 * u;
+        const a = ang + s * 0.18;
+        pts.push([c.x + Math.cos(a) * rad, c.y, c.z + Math.sin(a) * rad]);
+      }
+      const radDir = new THREE.Vector3(Math.cos(ang), 0.15 + (rng() - 0.5) * 0.3, Math.sin(ang)).normalize();
+      addRibbonStroke({
+        pts, w0: 0.028, w1: 0.010, color: i % 2 === 0 ? '#3b2626' : '#7b5642', shadow: '#1b1220',
+        jitter: 0.022, segs: 12, explodeDist: 0.96, expDirOverride: radDir,
+      });
+    }
+
+    // 12 delicate tucked sakura twig ribbons
+    for (let i = 0; i < 12; i++) {
+      const a = rng() * Math.PI * 2;
+      const r0 = 0.25 + rng() * 0.38;
+      const sx = 0.1 + Math.cos(a) * r0, sy = 1.72 + rng() * 0.26, sz = -0.15 + Math.sin(a) * r0;
+      addRibbonStroke({
+        pts: [[sx, sy, sz], [sx + Math.cos(a) * 0.28, sy + 0.15, sz + Math.sin(a) * 0.28], [sx + Math.cos(a + 0.2) * 0.52, sy + 0.20, sz + Math.sin(a + 0.2) * 0.52]],
+        w0: 0.026, w1: 0.009, color: '#53383a', shadow: '#241826', jitter: 0.018, segs: 10, explodeDist: 1.05,
+      });
+    }
+
+    // Refined swirling turquoise-cream 3D water-ripple ribbons around the water-mirror halo
+    for (let i = 0; i < 54; i++) {
+      const baseA = (i / 54) * Math.PI * 2 + (rng() - 0.5) * 0.2;
+      const arcLen = 0.42 + rng() * 0.56;
+      const rad = 1.72 + rng() * 0.66;
+      const y = -1.44 + (rng() - 0.5) * 0.06;
+      const pts = [];
+      for (let s = 0; s <= 6; s++) {
+        const a = baseA + (s / 6) * arcLen;
+        pts.push([Math.cos(a) * rad, y + Math.sin(a * 3.0) * 0.018, Math.sin(a) * rad]);
+      }
+      addRibbonStroke({
+        pts, w0: 0.044 + rng() * 0.032, w1: 0.016,
+        color: i % 3 === 0 ? '#d8f4f2' : '#58a6b8', shadow: '#1c385c',
+        jitter: 0.012, segs: 12, explodeDist: 0.82,
+      });
+    }
+
+    // ------------------------------------------------------------------ BUILD GPU GEOMETRIES
+
+    // 1. Oriented Surface-Hugging 3D Gouache Dabs (with Bristle Normal-Map + Contact AO!)
+    const dabBase = new THREE.PlaneGeometry(1, 1);
+    const surfGeo = new THREE.InstancedBufferGeometry();
+    surfGeo.index = dabBase.index;
+    surfGeo.attributes.position = dabBase.attributes.position;
+    surfGeo.attributes.uv = dabBase.attributes.uv;
+
+    const N_SURF = surfaceDabs.length;
+    const sCenter = new Float32Array(N_SURF * 3);
+    const sNorm = new Float32Array(N_SURF * 3);
+    const sTang = new Float32Array(N_SURF * 3);
+    const sSize = new Float32Array(N_SURF * 4);
+    const sColor = new Float32Array(N_SURF * 3);
+    const sShadow = new Float32Array(N_SURF * 3);
+    const sExplode = new Float32Array(N_SURF * 4);
+    const sLightMeta = new Float32Array(N_SURF * 2); // ao, spec
+
+    for (let i = 0; i < N_SURF; i++) {
+      const d = surfaceDabs[i];
+      sCenter[i * 3 + 0] = d.pos.x; sCenter[i * 3 + 1] = d.pos.y; sCenter[i * 3 + 2] = d.pos.z;
+      sNorm[i * 3 + 0] = d.norm.x; sNorm[i * 3 + 1] = d.norm.y; sNorm[i * 3 + 2] = d.norm.z;
+      sTang[i * 3 + 0] = d.tang.x; sTang[i * 3 + 1] = d.tang.y; sTang[i * 3 + 2] = d.tang.z;
+      sSize[i * 4 + 0] = d.w; sSize[i * 4 + 1] = d.h; sSize[i * 4 + 2] = d.tile; sSize[i * 4 + 3] = d.layer;
+      sColor[i * 3 + 0] = d.color.r; sColor[i * 3 + 1] = d.color.g; sColor[i * 3 + 2] = d.color.b;
+      sShadow[i * 3 + 0] = d.shadow.r; sShadow[i * 3 + 1] = d.shadow.g; sShadow[i * 3 + 2] = d.shadow.b;
+      sExplode[i * 4 + 0] = d.explodeDist; sExplode[i * 4 + 1] = d.delay; sExplode[i * 4 + 2] = d.spin; sExplode[i * 4 + 3] = d.seed;
+      sLightMeta[i * 2 + 0] = d.ao; sLightMeta[i * 2 + 1] = d.spec;
+    }
+    surfGeo.setAttribute('aCenter', new THREE.InstancedBufferAttribute(sCenter, 3));
+    surfGeo.setAttribute('aNormal', new THREE.InstancedBufferAttribute(sNorm, 3));
+    surfGeo.setAttribute('aTangent', new THREE.InstancedBufferAttribute(sTang, 3));
+    surfGeo.setAttribute('aSize', new THREE.InstancedBufferAttribute(sSize, 4));
+    surfGeo.setAttribute('aColor', new THREE.InstancedBufferAttribute(sColor, 3));
+    surfGeo.setAttribute('aShadow', new THREE.InstancedBufferAttribute(sShadow, 3));
+    surfGeo.setAttribute('aExplode', new THREE.InstancedBufferAttribute(sExplode, 4));
+    surfGeo.setAttribute('aLightMeta', new THREE.InstancedBufferAttribute(sLightMeta, 2));
+
+    const surfMat = new THREE.ShaderMaterial({
+      uniforms: {
+        uTex: { value: surfaceDabTex },
+        uNormTex: { value: surfaceNormTex },
+        uTime: sharedU.uTime,
+        uDusk: sharedU.uDusk,
+        uExplode: sharedU.uExplode,
+        uSunDir: sharedU.uSunDir,
+        uPearlPos: sharedU.uPearlPos,
+        uLanternPos: sharedU.uLanternPos,
+        uGlow: sharedU.uGlow,
+      },
+      side: THREE.DoubleSide,
+      vertexShader: `
+        attribute vec3 aCenter;
+        attribute vec3 aNormal;
+        attribute vec3 aTangent;
+        attribute vec4 aSize;
+        attribute vec3 aColor;
+        attribute vec3 aShadow;
+        attribute vec4 aExplode;
+        attribute vec2 aLightMeta;
+
+        uniform float uTime;
+        uniform float uExplode;
+
+        varying vec2 vUv;
+        varying vec3 vNormal;
+        varying vec3 vTang;
+        varying vec3 vBitang;
+        varying vec3 vWorldPos;
+        varying vec3 vColor;
+        varying vec3 vShadow;
+        varying float vLayer;
+        varying vec2 vLightMeta;
+
+        void main() {
+          vec3 N = normalize(aNormal);
+          vec3 T = normalize(aTangent);
+          vec3 B = normalize(cross(N, T));
+          T = normalize(cross(B, N));
+
+          // Controlled concentric gallery shell explode!
+          float eRaw = clamp((uExplode - aExplode.y) / max(1.0 - aExplode.y, 0.001), 0.0, 1.0);
+          float e = eRaw * eRaw * (3.0 - 2.0 * eRaw);
+          vec3 radial = normalize(aCenter - vec3(0.0, 0.25, 0.0) + N * 0.70);
+          vec3 center = aCenter + normalize(mix(N, radial, 0.48)) * (aExplode.x * e);
+          center.y += sin(uTime * 2.1 + aExplode.w) * 0.045 * e;
+
+          vec3 V = normalize(cameraPosition - center);
+          float grazing = smoothstep(0.42, 0.94, 1.0 - abs(dot(N, V)));
+          vec3 camRight = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]);
+          vec3 camUp    = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
+          vec3 alignedT = normalize(mix(T, camRight, 0.40 * grazing * (1.0 - e)));
+          vec3 alignedB = normalize(mix(B, camUp,    0.40 * grazing * (1.0 - e)));
+
+          float ang = aExplode.z * e * 0.40;
+          float ca = cos(ang), sa = sin(ang);
+          vec3 rotT = alignedT * ca + alignedB * sa;
+          vec3 rotB = -alignedT * sa + alignedB * ca;
+
+          float shrink = mix(1.0, 0.84, e);
+          vec3 wp = center + rotT * (position.x * aSize.x * shrink) + rotB * (position.y * aSize.y * shrink);
+
+          vWorldPos = wp;
+          vNormal = N;
+          vTang = rotT;
+          vBitang = rotB;
+          vColor = aColor;
+          vShadow = aShadow;
+          vLayer = aSize.w;
+          vLightMeta = aLightMeta;
+
+          float tile = aSize.z;
+          vec2 tileOff = vec2(mod(tile, 2.0) * 0.5, floor(tile * 0.5) * 0.5);
+          vUv = uv * 0.5 + tileOff;
+          gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0);
+        }
+      `,
+      fragmentShader: `
+        uniform sampler2D uTex;
+        uniform sampler2D uNormTex;
+        uniform float uDusk;
+        uniform vec3 uSunDir;
+        uniform vec3 uPearlPos;
+        uniform vec3 uLanternPos;
+        uniform float uGlow;
+
+        varying vec2 vUv;
+        varying vec3 vNormal;
+        varying vec3 vTang;
+        varying vec3 vBitang;
+        varying vec3 vWorldPos;
+        varying vec3 vColor;
+        varying vec3 vShadow;
+        varying float vLayer;
+        varying vec2 vLightMeta;
+
+        void main() {
+          vec4 tex = texture2D(uTex, vUv);
+          float alphaCut = vLayer < 0.25 ? 0.34 : 0.46;
+          if (tex.a < alphaCut) discard;
+
+          vec3 N = normalize(vNormal);
+          vec3 T = normalize(vTang);
+          vec3 B = normalize(vBitang);
+          vec3 L = normalize(uSunDir);
+          vec3 V = normalize(cameraPosition - vWorldPos);
+
+          // HDR emissive strokes (glowing pearl, hanging lantern, catchlights)
+          if (vLayer > 0.85) {
+            vec3 glowCol = vColor * mix(1.06, 1.55, uDusk) * (0.92 + 0.14 * tex.r);
+            gl_FragColor = vec4(glowCol, 1.0);
+            return;
+          }
+
+          // Soft velvety tangent-space bristle normal for coherent satin sheen (zero flickering speckles!)
+          vec3 nm = texture2D(uNormTex, vUv).rgb * 2.0 - 1.0;
+          vec3 N_bristle = normalize(N + (T * nm.x + B * nm.y) * 0.15);
+
+          float ao = vLightMeta.x;
+          float specAmt = vLightMeta.y;
+
+          // Smooth cohesive painterly diffuse ramp
+          float ndl = dot(N, L) + (tex.r - 0.5) * 0.10;
+          float lit = smoothstep(-0.26, 0.42, ndl) * (0.55 + 0.45 * ao);
+          float hi  = smoothstep(0.50, 0.86, ndl) * ao;
+
+          // Luminous stylized twilight palette (preserves rich warm chestnut fur & jewel-toned crimson bib!)
+          vec3 warmSun = mix(vec3(1.06, 1.01, 0.90), vec3(1.12, 0.78, 0.64), uDusk);
+          vec3 duskTint = mix(vec3(1.0), vec3(0.66, 0.64, 0.86), uDusk);
+          vec3 shCol = mix(vShadow, vShadow * vec3(0.64, 0.66, 0.96) + vec3(0.05, 0.04, 0.10), uDusk) * (0.72 + 0.28 * ao);
+          vec3 baseCol = vColor * (0.94 + 0.10 * tex.r);
+
+          vec3 col = mix(shCol, baseCol * warmSun * duskTint, lit);
+          col += baseCol * warmSun * hi * 0.14 * (1.0 - 0.50 * uDusk);
+
+          // Soft twilight sky/moonlight hemisphere fill so shadowed back & rocks glow cleanly in violet-blue!
+          col += vec3(0.22, 0.26, 0.50) * (0.45 + 0.55 * N.y) * uDusk * 0.34 * ao;
+
+          // Broad velvety satin bristle specular catching the sun
+          vec3 H_sun = normalize(L + V);
+          float specSun = pow(max(dot(N_bristle, H_sun), 0.0), 10.0) * smoothstep(-0.05, 0.40, dot(N, L)) * ao;
+          col += mix(vec3(1.0, 0.95, 0.84), vec3(1.0, 0.72, 0.56), uDusk) * specSun * specAmt * 0.34;
+
+          // Clean restrained warm rim + cool moonlight rim
+          float fres = pow(1.0 - max(dot(N, V), 0.0), 3.2);
+          float rimWarm = fres * smoothstep(-0.1, 0.55, dot(N, L) + 0.30);
+          vec3 coolDir = normalize(vec3(-L.x, 0.42, -L.z));
+          float rimCool = fres * smoothstep(0.0, 0.65, dot(N, coolDir) + 0.20);
+          col += mix(vec3(1.0, 0.92, 0.68), vec3(1.0, 0.62, 0.44), uDusk) * rimWarm * 0.24;
+          col += mix(vec3(0.58, 0.82, 1.00), vec3(0.48, 0.64, 1.00), uDusk) * rimCool * 0.22;
+
+          // Broad, soft candlelight bounce from otter's pearl + hanging lantern (no harsh chin flashlight spot!)
+          vec3 pearlBouncePos = uPearlPos + vec3(0.0, 0.16, 0.14);
+          vec3 toP = pearlBouncePos - vWorldPos;
+          float d1 = length(toP);
+          vec3 dirP = toP / max(d1, 0.001);
+          float att1 = exp(-d1 * d1 * 0.58);
+          float diff1 = 0.48 + 0.52 * max(dot(N, dirP), 0.0);
+          float spec1 = pow(max(dot(N_bristle, normalize(dirP + V)), 0.0), 10.0) * specAmt * 0.24;
+
+          vec3 toL = uLanternPos - vWorldPos;
+          float d2 = length(toL);
+          vec3 dirL = toL / max(d2, 0.001);
+          float att2 = exp(-d2 * d2 * 0.68);
+          float diff2 = 0.45 + 0.55 * max(dot(N, dirL), 0.0);
+
+          col += vec3(1.0, 0.74, 0.34) * (att1 * (diff1 * 0.54 + spec1) + att2 * diff2 * 0.44) * uGlow;
+
+          // Keep glossy dark eyes & nose deep velvet espresso at twilight so catchlights sparkle crisply!
+          float baseLum = dot(vColor, vec3(0.299, 0.587, 0.114));
+          if (baseLum < 0.14) {
+            col = mix(col, vColor * (0.65 + 0.55 * lit) + vec3(0.18, 0.16, 0.24) * specSun, 0.75);
+          }
+
+          col = min(col, vec3(0.93));
+          gl_FragColor = vec4(col, 1.0);
+        }
+      `,
+    });
+    const surfMesh = new THREE.Mesh(surfGeo, surfMat);
+    surfMesh.frustumCulled = false;
+    paintScene.add(surfMesh);
+
+    // 2. Fluffed Sakura Blossom & Moss Brushstrokes
+    const N_BLOSSOM = blossomDabs.length;
+    const blosGeo = new THREE.InstancedBufferGeometry();
+    blosGeo.index = dabBase.index;
+    blosGeo.attributes.position = dabBase.attributes.position;
+    blosGeo.attributes.uv = dabBase.attributes.uv;
+
+    const bOffset = new Float32Array(N_BLOSSOM * 3);
+    const bNorm = new Float32Array(N_BLOSSOM * 3);
+    const bMeta = new Float32Array(N_BLOSSOM * 4);
+    const bExtra = new Float32Array(N_BLOSSOM * 4);
+    const bKind = new Float32Array(N_BLOSSOM * 2);
+
+    for (let i = 0; i < N_BLOSSOM; i++) {
+      const b = blossomDabs[i];
+      bOffset[i * 3 + 0] = b.pos[0]; bOffset[i * 3 + 1] = b.pos[1]; bOffset[i * 3 + 2] = b.pos[2];
+      bNorm[i * 3 + 0] = b.norm[0]; bNorm[i * 3 + 1] = b.norm[1]; bNorm[i * 3 + 2] = b.norm[2];
+      bMeta[i * 4 + 0] = b.size; bMeta[i * 4 + 1] = b.rot; bMeta[i * 4 + 2] = b.tile; bMeta[i * 4 + 3] = b.ao;
+      bExtra[i * 4 + 0] = b.expDir[0]; bExtra[i * 4 + 1] = b.expDir[1]; bExtra[i * 4 + 2] = b.expDir[2]; bExtra[i * 4 + 3] = b.expDist;
+      bKind[i * 2 + 0] = b.tint; bKind[i * 2 + 1] = b.kind;
+    }
+    blosGeo.setAttribute('aOffset', new THREE.InstancedBufferAttribute(bOffset, 3));
+    blosGeo.setAttribute('aNorm', new THREE.InstancedBufferAttribute(bNorm, 3));
+    blosGeo.setAttribute('aMeta', new THREE.InstancedBufferAttribute(bMeta, 4));
+    blosGeo.setAttribute('aExtra', new THREE.InstancedBufferAttribute(bExtra, 4));
+    blosGeo.setAttribute('aKind', new THREE.InstancedBufferAttribute(bKind, 2));
+
+    const blosMat = new THREE.ShaderMaterial({
+      uniforms: {
+        uTex: { value: blossomTex },
+        uTime: sharedU.uTime,
+        uDusk: sharedU.uDusk,
+        uExplode: sharedU.uExplode,
+        uSunDir: sharedU.uSunDir,
+        uPearlPos: sharedU.uPearlPos,
+        uLanternPos: sharedU.uLanternPos,
+        uGlow: sharedU.uGlow,
+      },
+      side: THREE.DoubleSide,
+      vertexShader: `
+        attribute vec3 aOffset;
+        attribute vec3 aNorm;
+        attribute vec4 aMeta;
+        attribute vec4 aExtra;
+        attribute vec2 aKind;
+        uniform float uTime;
+        uniform float uExplode;
+        varying vec2 vUv;
+        varying vec3 vMacroN;
+        varying vec3 vWorldPos;
+        varying float vAO;
+        varying vec2 vKind;
+
+        void main() {
+          vMacroN = aNorm;
+          vAO = aMeta.w;
+          vKind = aKind;
+
+          float e = uExplode * uExplode * (3.0 - 2.0 * uExplode);
+          float wave = sin(uTime * 2.1 + aOffset.x * 1.4 + aOffset.z * 1.1);
+          vec3 center = aOffset + aExtra.xyz * (aExtra.w * e)
+            + vec3(wave * 0.04, wave * 0.018 + sin(uTime * 2.4 + aMeta.y) * 0.04 * e, cos(uTime * 1.8 + aOffset.x) * 0.025);
+          vWorldPos = center;
+
+          float ang = aMeta.y + sin(uTime * 3.0 + aMeta.y) * 0.07 + e * 0.85;
+          float c = cos(ang), s = sin(ang);
+          float sz = aMeta.x * mix(1.0, 0.72, e);
+          vec2 local = vec2(position.x * c - position.y * s, position.x * s + position.y * c) * sz;
+
+          vec3 camRight = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]);
+          vec3 camUp    = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
+          vec3 wp = center + camRight * local.x + camUp * local.y;
+
+          vec2 tileOff = vec2(mod(aMeta.z, 2.0) * 0.5, floor(aMeta.z * 0.5) * 0.5);
+          vUv = uv * 0.5 + tileOff;
+          gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0);
+        }
+      `,
+      fragmentShader: `
+        uniform sampler2D uTex;
+        uniform float uDusk;
+        uniform vec3 uSunDir;
+        uniform vec3 uPearlPos;
+        uniform vec3 uLanternPos;
+        uniform float uGlow;
+        varying vec2 vUv;
+        varying vec3 vMacroN;
+        varying vec3 vWorldPos;
+        varying float vAO;
+        varying vec2 vKind;
+
+        void main() {
+          vec4 tex = texture2D(uTex, vUv);
+          if (tex.a < 0.44) discard;
+          float ndl = dot(normalize(vMacroN), normalize(uSunDir));
+          float lightVal = ndl * 0.72 + vAO * 0.48 - 0.22;
+
+          vec3 cShadow, cMid, cSun;
+          if (vKind.y < 0.5) {
+            vec3 dSh = vec3(0.42, 0.26, 0.44);
+            vec3 dMd = mix(vec3(0.88, 0.52, 0.63), vec3(0.93, 0.62, 0.69), vKind.x);
+            vec3 dSn = mix(vec3(0.95, 0.76, 0.80), vec3(0.96, 0.82, 0.80), vKind.x);
+
+            // Luminous Kyoto-twilight lavender-plum shadows (no heavy muddy dark purple clump!)
+            vec3 nSh = vec3(0.26, 0.20, 0.44);
+            vec3 nMd = mix(vec3(0.62, 0.34, 0.52), vec3(0.74, 0.40, 0.54), vKind.x);
+            vec3 nSn = vec3(0.96, 0.62, 0.54);
+
+            cShadow = mix(dSh, nSh, uDusk);
+            cMid    = mix(dMd, nMd, uDusk);
+            cSun    = mix(dSn, nSn, uDusk);
+          } else {
+            vec3 dSh = vec3(0.10, 0.28, 0.30);
+            vec3 dMd = mix(vec3(0.26, 0.58, 0.32), vec3(0.38, 0.66, 0.30), vKind.x);
+            vec3 dSn = vec3(0.70, 0.82, 0.36);
+
+            vec3 nSh = vec3(0.10, 0.16, 0.30);
+            vec3 nMd = vec3(0.22, 0.36, 0.38);
+            vec3 nSn = vec3(0.76, 0.56, 0.40);
+
+            cShadow = mix(dSh, nSh, uDusk);
+            cMid    = mix(dMd, nMd, uDusk);
+            cSun    = mix(dSn, nSn, uDusk);
+          }
+
+          vec3 col = mix(cShadow, cMid, smoothstep(-0.24, 0.28, lightVal));
+          col = mix(col, cSun, smoothstep(0.38, 0.78, lightVal));
+          col *= (0.90 + 0.14 * tex.r);
+
+          float d1 = length(vWorldPos - uPearlPos);
+          float d2 = length(vWorldPos - uLanternPos);
+          col += vec3(1.0, 0.72, 0.36) * (exp(-d1 * d1 * 0.85) * 0.28 + exp(-d2 * d2 * 0.72) * 0.34) * uGlow;
+          col = min(col, vec3(0.93));
+          gl_FragColor = vec4(col, 1.0);
+        }
+      `,
+    });
+    const blosMesh = new THREE.Mesh(blosGeo, blosMat);
+    blosMesh.frustumCulled = false;
+    paintScene.add(blosMesh);
+
+    // 3. Painted Gouache Water-Mirror Reflection Halo directly beneath the floating island (y = -1.48)
+    const N_WATER = 240;
+    const wGeo = new THREE.InstancedBufferGeometry();
+    wGeo.index = dabBase.index;
+    wGeo.attributes.position = dabBase.attributes.position;
+    wGeo.attributes.uv = dabBase.attributes.uv;
+    const wPos = new Float32Array(N_WATER * 3);
+    const wMeta = new Float32Array(N_WATER * 4); // w, h, rot, radialNorm
+    for (let i = 0; i < N_WATER; i++) {
+      const a = rng() * Math.PI * 2;
+      const rn = Math.pow(rng(), 0.58);
+      const rad = 0.75 + rn * 2.10;
+      wPos[i * 3 + 0] = Math.cos(a) * rad;
+      wPos[i * 3 + 1] = -1.48 + (rng() - 0.5) * 0.04;
+      wPos[i * 3 + 2] = Math.sin(a) * rad;
+      wMeta[i * 4 + 0] = 0.65 + rng() * 0.58;
+      wMeta[i * 4 + 1] = 0.26 + rng() * 0.22;
+      wMeta[i * 4 + 2] = a + Math.PI * 0.5 + (rng() - 0.5) * 0.3;
+      wMeta[i * 4 + 3] = rn;
+    }
+    wGeo.setAttribute('aPos', new THREE.InstancedBufferAttribute(wPos, 3));
+    wGeo.setAttribute('aMeta', new THREE.InstancedBufferAttribute(wMeta, 4));
+    const waterMirrorMat = new THREE.ShaderMaterial({
+      uniforms: {
+        uTex: { value: surfaceDabTex },
+        uTime: sharedU.uTime,
+        uDusk: sharedU.uDusk,
+        uExplode: sharedU.uExplode,
+        uGlow: sharedU.uGlow,
+      },
+      transparent: true,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      vertexShader: `
+        attribute vec3 aPos;
+        attribute vec4 aMeta;
+        uniform float uTime;
+        uniform float uExplode;
+        varying vec2 vUv;
+        varying vec3 vWorldPos;
+        varying float vRN;
+        void main() {
+          vRN = aMeta.w;
+          float e = uExplode * uExplode * (3.0 - 2.0 * uExplode);
+          vec3 c = aPos + vec3(0.0, -0.35 * e + sin(uTime * 1.9 + aPos.x * 1.5) * 0.02, 0.0);
+          float ang = aMeta.z;
+          float ca = cos(ang), sa = sin(ang);
+          vec2 loc = vec2(position.x * aMeta.x, position.y * aMeta.y);
+          vec3 wp = c + vec3(loc.x * ca - loc.y * sa, 0.0, loc.x * sa + loc.y * ca);
+          vWorldPos = wp;
+          vUv = uv * 0.5;
+          gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0);
+        }
+      `,
+      fragmentShader: `
+        uniform sampler2D uTex;
+        uniform float uTime;
+        uniform float uDusk;
+        uniform float uGlow;
+        varying vec2 vUv;
+        varying vec3 vWorldPos;
+        varying float vRN;
+        void main() {
+          vec4 t = texture2D(uTex, vUv);
+          float alpha = t.a * (1.0 - smoothstep(0.55, 1.0, vRN)) * 0.54;
+          if (alpha < 0.02) discard;
+
+          vec3 dayW = mix(vec3(0.22, 0.56, 0.68), vec3(0.68, 0.86, 0.88), vRN);
+          vec3 duskW = mix(vec3(0.10, 0.16, 0.34), vec3(0.36, 0.24, 0.44), vRN);
+          vec3 col = mix(dayW, duskW, uDusk);
+
+          // Soft reflected pink sakura tint + warm shimmering golden pearl/lantern reflection!
+          float dSak = length(vWorldPos.xz - vec2(0.1, -0.1));
+          col += mix(vec3(0.92, 0.64, 0.72), vec3(0.65, 0.34, 0.48), uDusk) * exp(-dSak * dSak * 0.35) * 0.22;
+
+          float dRef1 = length(vWorldPos.xz - vec2(-0.14, 0.85));
+          float dRef2 = length(vWorldPos.xz - vec2(1.16, 0.45));
+          float shimmer = 0.65 + 0.35 * sin(vWorldPos.x * 5.0 + vWorldPos.z * 5.0 - uTime * 3.1);
+          col += vec3(1.0, 0.78, 0.36) * (exp(-dRef1 * dRef1 * 0.75) * 0.65 + exp(-dRef2 * dRef2 * 0.85) * 0.55) * shimmer * (0.25 + 0.75 * uGlow);
+
+          gl_FragColor = vec4(col, alpha);
+        }
+      `,
+    });
+    const waterMirrorMesh = new THREE.Mesh(wGeo, waterMirrorMat);
+    waterMirrorMesh.frustumCulled = false;
+    paintScene.add(waterMirrorMesh);
+
+    // 4. Merged 3D Curved Wrist-Physics Brushstroke Ribbons
+    const rPos = [], rSide = [], rUv = [], rCol = [], rSh = [], rExp = [], rMeta = [], rIdx = [];
+    let vCursor = 0;
+    for (const rb of ribbonSpecs) {
+      const n = rb.pts.length;
+      for (let i = 0; i < n; i++) {
+        const u = i / (n - 1);
+        const p = rb.pts[i];
+        const prev = rb.pts[Math.max(0, i - 1)];
+        const next = rb.pts[Math.min(n - 1, i + 1)];
+        const tang = next.clone().sub(prev).normalize();
+        const w = (rb.w0 * (1 - u) + rb.w1 * u) * (0.35 + 0.65 * Math.sin(u * Math.PI));
+
+        for (const sgn of [-1, 1]) {
+          rPos.push(p.x, p.y, p.z);
+          rSide.push(tang.x, tang.y, tang.z, sgn * w);
+          rUv.push(u, sgn * 0.5 + 0.5);
+          rCol.push(rb.color.r, rb.color.g, rb.color.b);
+          rSh.push(rb.shadow.r, rb.shadow.g, rb.shadow.b);
+          rExp.push(rb.expDir.x, rb.expDir.y, rb.expDir.z, rb.explodeDist);
+          rMeta.push(rb.delay, rb.emissive);
+        }
+        if (i < n - 1) {
+          const a = vCursor + i * 2;
+          rIdx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+        }
+      }
+      vCursor += n * 2;
+    }
+    const ribGeo = new THREE.BufferGeometry();
+    ribGeo.setAttribute('position', new THREE.Float32BufferAttribute(rPos, 3));
+    ribGeo.setAttribute('aSide', new THREE.Float32BufferAttribute(rSide, 4));
+    ribGeo.setAttribute('uv', new THREE.Float32BufferAttribute(rUv, 2));
+    ribGeo.setAttribute('aColor', new THREE.Float32BufferAttribute(rCol, 3));
+    ribGeo.setAttribute('aShadow', new THREE.Float32BufferAttribute(rSh, 3));
+    ribGeo.setAttribute('aExp', new THREE.Float32BufferAttribute(rExp, 4));
+    ribGeo.setAttribute('aMeta', new THREE.Float32BufferAttribute(rMeta, 2));
+    ribGeo.setIndex(rIdx);
+
+    const ribMat = new THREE.ShaderMaterial({
+      uniforms: { uTex: { value: ribbonTex }, uTime: sharedU.uTime, uDusk: sharedU.uDusk, uExplode: sharedU.uExplode, uGlow: sharedU.uGlow },
+      side: THREE.DoubleSide,
+      transparent: true,
+      depthWrite: true,
+      vertexShader: `
+        attribute vec4 aSide;
+        attribute vec3 aColor;
+        attribute vec3 aShadow;
+        attribute vec4 aExp;
+        attribute vec2 aMeta;
+        uniform float uTime;
+        uniform float uExplode;
+        varying vec2 vUv;
+        varying vec3 vColor;
+        varying vec3 vShadow;
+        varying float vEmissive;
+        void main() {
+          vUv = uv; vColor = aColor; vShadow = aShadow; vEmissive = aMeta.y;
+          float e = uExplode * uExplode * (3.0 - 2.0 * uExplode);
+          vec3 center = position + aExp.xyz * (aExp.w * e) + vec3(0.0, sin(uTime * 2.2 + position.x * 2.0) * 0.04 * e, 0.0);
+          vec3 viewDir = normalize(cameraPosition - center);
+          vec3 perp = normalize(cross(viewDir, aSide.xyz));
+          gl_Position = projectionMatrix * viewMatrix * vec4(center + perp * aSide.w, 1.0);
+        }
+      `,
+      fragmentShader: `
+        uniform sampler2D uTex;
+        uniform float uDusk;
+        uniform float uGlow;
+        varying vec2 vUv;
+        varying vec3 vColor;
+        varying vec3 vShadow;
+        varying float vEmissive;
+        void main() {
+          vec4 t = texture2D(uTex, vUv);
+          if (t.a < 0.40) discard;
+          vec3 col = mix(vColor, vShadow, uDusk * 0.52) * (0.90 + 0.16 * t.r);
+          if (vEmissive > 0.01) col = mix(col, vColor * (1.1 + 0.45 * uGlow), vEmissive);
+          gl_FragColor = vec4(col, 1.0);
+        }
+      `,
+    });
+    const ribMesh = new THREE.Mesh(ribGeo, ribMat);
+    ribMesh.frustumCulled = false;
+    paintScene.add(ribMesh);
+
+    // 5. ~200 Distant Parallax Painterly Cloud Brushstrokes ringing the 360° backdrop!
+    const N_CLOUDS = 200;
+    const cGeo = new THREE.InstancedBufferGeometry();
+    cGeo.index = dabBase.index;
+    cGeo.attributes.position = dabBase.attributes.position;
+    cGeo.attributes.uv = dabBase.attributes.uv;
+    const cPos = new Float32Array(N_CLOUDS * 3);
+    const cMeta = new Float32Array(N_CLOUDS * 4);
+    for (let i = 0; i < N_CLOUDS; i++) {
+      // Group into 6 atmospheric cloud banks around the 360° horizon
+      const bank = i % 6;
+      const a = (bank / 6) * Math.PI * 2 + (rng() - 0.5) * 0.58;
+      const rad = 18.5 + rng() * 6.5;
+      const hNorm = rng();
+      cPos[i * 3 + 0] = Math.cos(a) * rad;
+      cPos[i * 3 + 1] = 0.6 + hNorm * 6.8 + (bank % 2) * 1.2;
+      cPos[i * 3 + 2] = Math.sin(a) * rad;
+      cMeta[i * 4 + 0] = 3.2 + rng() * 3.4;
+      cMeta[i * 4 + 1] = rng() * Math.PI * 2;
+      cMeta[i * 4 + 2] = hNorm;
+      cMeta[i * 4 + 3] = rng() * 6.28;
+    }
+    cGeo.setAttribute('aPos', new THREE.InstancedBufferAttribute(cPos, 3));
+    cGeo.setAttribute('aMeta', new THREE.InstancedBufferAttribute(cMeta, 4));
+    const cloudMat = new THREE.ShaderMaterial({
+      uniforms: { uTex: { value: cloudTex }, uTime: sharedU.uTime, uDusk: sharedU.uDusk },
+      transparent: true,
+      depthWrite: false,
+      vertexShader: `
+        attribute vec3 aPos;
+        attribute vec4 aMeta;
+        uniform float uTime;
+        varying vec2 vUv;
+        varying float vH;
+        void main() {
+          vUv = uv; vH = aMeta.z;
+          vec3 center = aPos + vec3(sin(uTime * 0.6283 + aMeta.w) * 0.45, 0.0, 0.0);
+          float ca = cos(aMeta.y), sa = sin(aMeta.y);
+          vec2 loc = vec2(position.x * ca - position.y * sa, position.x * sa + position.y * ca) * aMeta.x;
+          vec3 camRight = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]);
+          vec3 camUp    = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
+          gl_Position = projectionMatrix * viewMatrix * vec4(center + camRight * loc.x + camUp * loc.y, 1.0);
+        }
+      `,
+      fragmentShader: `
+        uniform sampler2D uTex;
+        uniform float uDusk;
+        varying vec2 vUv;
+        varying float vH;
+        void main() {
+          vec4 t = texture2D(uTex, vUv);
+          if (t.a < 0.03) discard;
+          vec3 dayCol = mix(vec3(0.76, 0.84, 0.92), vec3(0.99, 0.96, 0.90), smoothstep(0.15, 0.85, vH));
+          vec3 duskCol = mix(vec3(0.28, 0.22, 0.42), vec3(0.92, 0.58, 0.52), smoothstep(0.15, 0.85, vH));
+          gl_FragColor = vec4(mix(dayCol, duskCol, uDusk), t.a * 0.42);
+        }
+      `,
+    });
+    const cloudMesh = new THREE.Mesh(cGeo, cloudMat);
+    cloudMesh.frustumCulled = false;
+    paintScene.add(cloudMesh);
+
+    // 6. 85 Real Fluttering 3D Painted Sakura Petals (Tumbling in 3D!) + 75 Glowing Twilight Fireflies
+    const N_PETALS = 85;
+    const petGeo = new THREE.InstancedBufferGeometry();
+    petGeo.index = dabBase.index;
+    petGeo.attributes.position = dabBase.attributes.position;
+    petGeo.attributes.uv = dabBase.attributes.uv;
+    const petPos = new Float32Array(N_PETALS * 3);
+    const petMeta = new Float32Array(N_PETALS * 4); // size, phase, radius, tint
+    for (let i = 0; i < N_PETALS; i++) {
+      const a = rng() * Math.PI * 2;
+      const rad = 0.65 + rng() * 2.25;
+      petPos[i * 3 + 0] = Math.cos(a) * rad;
+      petPos[i * 3 + 1] = -1.1 + rng() * 3.8;
+      petPos[i * 3 + 2] = Math.sin(a) * rad;
+      petMeta[i * 4 + 0] = 0.095 + rng() * 0.075;
+      petMeta[i * 4 + 1] = rng() * Math.PI * 2;
+      petMeta[i * 4 + 2] = 0.25 + rng() * 0.45;
+      petMeta[i * 4 + 3] = rng();
+    }
+    petGeo.setAttribute('aPos', new THREE.InstancedBufferAttribute(petPos, 3));
+    petGeo.setAttribute('aMeta', new THREE.InstancedBufferAttribute(petMeta, 4));
+    const petalMat = new THREE.ShaderMaterial({
+      uniforms: { uTex: { value: petalTex }, uTime: sharedU.uTime, uDusk: sharedU.uDusk },
+      transparent: true,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      vertexShader: `
+        attribute vec3 aPos;
+        attribute vec4 aMeta;
+        uniform float uTime;
+        varying vec2 vUv;
+        varying float vTint;
+        void main() {
+          vUv = uv; vTint = aMeta.w;
+          float phi = (uTime / 10.0) * 6.2831853 + aMeta.y;
+          // Periodic 3D spiral breeze path (100% seamless loop!)
+          vec3 center = aPos + vec3(cos(phi) * aMeta.z, sin(phi * 2.0) * 0.28, sin(phi) * aMeta.z);
+          float rx = phi * 2.0, ry = phi * 1.5;
+          vec3 t1 = vec3(cos(ry), sin(rx) * 0.7, sin(ry));
+          vec3 t2 = normalize(cross(t1, vec3(0.2, 1.0, 0.3)));
+          t1 = normalize(cross(t2, vec3(0.0, 0.0, 1.0) + t1 * 0.5));
+          vec3 wp = center + t1 * (position.x * aMeta.x) + t2 * (position.y * aMeta.x * 1.25);
+          gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0);
+        }
+      `,
+      fragmentShader: `
+        uniform sampler2D uTex;
+        uniform float uDusk;
+        varying vec2 vUv;
+        varying float vTint;
+        void main() {
+          vec4 t = texture2D(uTex, vUv);
+          if (t.a < 0.35) discard;
+          vec3 dayP = mix(vec3(0.98, 0.72, 0.80), vec3(1.00, 0.86, 0.88), vTint);
+          vec3 duskP = mix(vec3(0.88, 0.48, 0.58), vec3(0.98, 0.68, 0.62), vTint);
+          gl_FragColor = vec4(mix(dayP, duskP, uDusk), t.a * 0.92);
+        }
+      `,
+    });
+    const petalMesh = new THREE.Mesh(petGeo, petalMat);
+    petalMesh.frustumCulled = false;
+    paintScene.add(petalMesh);
+
+    // 75 Glowing Twilight Fireflies
+    const N_FF = 75;
+    const ffGeo = new THREE.BufferGeometry();
+    const ffPos = new Float32Array(N_FF * 3);
+    const ffSeed = new Float32Array(N_FF * 2);
+    for (let i = 0; i < N_FF; i++) {
+      const a = rng() * Math.PI * 2;
+      const rad = 1.1 + rng() * 2.6;
+      ffPos[i * 3 + 0] = Math.cos(a) * rad;
+      ffPos[i * 3 + 1] = -1.0 + rng() * 3.8;
+      ffPos[i * 3 + 2] = Math.sin(a) * rad;
+      ffSeed[i * 2 + 0] = rng() * Math.PI * 2;
+      ffSeed[i * 2 + 1] = 0.6 + rng() * 0.8;
+    }
+    ffGeo.setAttribute('position', new THREE.BufferAttribute(ffPos, 3));
+    ffGeo.setAttribute('aSeed', new THREE.BufferAttribute(ffSeed, 2));
+    const ffMat = new THREE.ShaderMaterial({
+      uniforms: { uTime: sharedU.uTime, uDusk: sharedU.uDusk, uDpr: { value: 1.0 } },
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      vertexShader: `
+        attribute vec2 aSeed;
+        uniform float uTime;
+        uniform float uDusk;
+        uniform float uDpr;
+        varying float vPulse;
+        void main() {
+          float phi = (uTime / 10.0) * 6.2831853 + aSeed.x;
+          vec3 p = position + vec3(sin(phi) * 0.42, cos(phi * 2.0) * 0.24, sin(phi + 1.4) * 0.42);
+          vPulse = (0.55 + 0.45 * sin(phi * 3.0)) * smoothstep(0.12, 0.85, uDusk);
+          vec4 mv = modelViewMatrix * vec4(p, 1.0);
+          gl_Position = projectionMatrix * mv;
+          gl_PointSize = 26.0 * uDpr * smoothstep(0.10, 0.85, uDusk) * (7.5 / max(-mv.z, 1.0));
+        }
+      `,
+      fragmentShader: `
+        varying float vPulse;
+        void main() {
+          float d = length(gl_PointCoord - 0.5);
+          if (d > 0.5 || vPulse < 0.01) discard;
+          float g = exp(-d * d * 18.0);
+          gl_FragColor = vec4(1.0, 0.84, 0.36, g * vPulse * 0.96);
+        }
+      `,
+    });
+    paintScene.add(new THREE.Points(ffGeo, ffMat));
+
+    // ------------------------------------------------------------------ Post-Process Compositor (Responsive uRes / uDpr)
+    const postScene = new THREE.Scene();
+    const postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+    const postMat = new THREE.ShaderMaterial({
+      uniforms: {
+        uPlainTex: { value: plainRT.texture },
+        uPaintTex: { value: paintRT.texture },
+        uSplitX: { value: 0.0 },
+        uDusk: sharedU.uDusk,
+        uRes: { value: new THREE.Vector2(1280, 800) },
+        uDpr: { value: 1.0 },
+      },
+      vertexShader: `
+        varying vec2 vUv;
+        void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }
+      `,
+      fragmentShader: `
+        uniform sampler2D uPlainTex;
+        uniform sampler2D uPaintTex;
+        uniform float uSplitX;
+        uniform float uDusk;
+        uniform vec2 uRes;
+        uniform float uDpr;
+        varying vec2 vUv;
+
+        float hash2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+
+        vec3 sampleBloom(sampler2D tex, vec2 uv) {
+          vec3 acc = vec3(0.0);
+          float wSum = 0.0;
+          float refScale = min(uRes.x, uRes.y) / 1080.0;
+          vec2 px = vec2(1.0 / max(uRes.x, 1.0), 1.0 / max(uRes.y, 1.0)) * refScale;
+          for (int ring = 1; ring <= 3; ring++) {
+            float rad = float(ring) * 9.5;
+            float w = exp(-float(ring * ring) * 0.22);
+            for (int k = 0; k < 12; k++) {
+              float a = (float(k) + float(ring) * 0.5) * 0.5235988;
+              vec2 off = vec2(cos(a), sin(a)) * rad * px;
+              vec3 c = texture2D(tex, uv + off).rgb;
+              float lum = dot(c, vec3(0.2126, 0.7152, 0.0722));
+              acc += c * smoothstep(0.96, 1.42, lum) * w;
+              wSum += w;
+            }
+          }
+          return acc / max(wSum, 0.001);
+        }
+
+        void main() {
+          vec3 paintCol = texture2D(uPaintTex, vUv).rgb;
+          vec3 plainLin = texture2D(uPlainTex, vUv).rgb;
+          vec3 plainCol = pow(max(plainLin, vec3(0.0)), vec3(1.0 / 2.2));
+
+          vec3 bloom = sampleBloom(uPaintTex, vUv);
+          paintCol = clamp(paintCol, 0.0, 1.0) + bloom * mix(0.24, 0.84, uDusk);
+
+          vec2 cssRes = uRes / max(uDpr, 1.0);
+          float grain = (hash2(floor(vUv * cssRes * 0.5)) - 0.5) * 0.020;
+          paintCol = clamp(paintCol + grain, 0.0, 1.0);
+
+          vec3 col = paintCol;
+          if (uSplitX > 0.002 && uSplitX < 0.998) {
+            if (vUv.x < uSplitX) col = plainCol;
+            float dLine = abs(vUv.x - uSplitX) * cssRes.x;
+            if (dLine < 2.0) col = vec3(0.98, 0.98, 1.0);
+            else if (dLine < 4.2) col = mix(col, vec3(0.05, 0.07, 0.12), 0.72);
+          } else if (uSplitX >= 0.998) {
+            col = plainCol;
+          }
+
+          float vig = 1.0 - 0.14 * dot((vUv - 0.5) * vec2(1.0, 1.06), (vUv - 0.5) * vec2(1.0, 1.06));
+          gl_FragColor = vec4(col * vig, 1.0);
+        }
+      `,
+    });
+    postScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), postMat));
+
+    // ------------------------------------------------------------------ Interactive State & Controls
+    const totalStrokes = N_SURF + N_BLOSSOM + ribbonSpecs.length + N_WATER;
+    const strokeText = totalStrokes.toLocaleString();
+    document.getElementById('stroke-count').textContent = strokeText;
+    document.getElementById('mobile-stroke-count').textContent = strokeText;
+
+    function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+    function lerp(a, b, u) { return a + (b - a) * u; }
+
+    function defaultRadiusForViewport() {
+      const aspect = window.innerWidth / Math.max(window.innerHeight, 1);
+      if (aspect < 0.72) return 9.4;
+      if (aspect < 0.95) return 8.6;
+      return 7.8;
+    }
+
+    const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const parseParam = (name, fallback) => {
+      const raw = params.get(name);
+      if (raw === null) return fallback;
+      const n = Number(raw);
+      return Number.isFinite(n) ? n : fallback;
+    };
+
+    const state = {
+      yaw: parseParam('yaw', -0.28),
+      targetYaw: parseParam('yaw', -0.28),
+      pitch: clamp(parseParam('pitch', 0.17), -0.16, 0.92),
+      targetPitch: clamp(parseParam('pitch', 0.17), -0.16, 0.92),
+      radius: clamp(parseParam('radius', defaultRadiusForViewport()), 4.4, 13.5),
+      targetRadius: clamp(parseParam('radius', defaultRadiusForViewport()), 4.4, 13.5),
+      explode: clamp(parseParam('explode', 0.0), 0, 1),
+      targetExplode: clamp(parseParam('explode', 0.0), 0, 1),
+      dusk: clamp(parseParam('dusk', 0.0), 0, 1),
+      targetDusk: clamp(parseParam('dusk', 0.0), 0, 1),
+      split: clamp(parseParam('split', 0.0), 0, 1),
+      targetSplit: clamp(parseParam('split', 0.0), 0, 1),
+      autoOrbit: params.get('orbit') === '0' ? false : !prefersReducedMotion,
+      time: 0,
+    };
+
+    // Resize handler
+    function resize() {
+      const w = Math.max(1, window.innerWidth);
+      const h = Math.max(1, window.innerHeight);
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      renderer.setPixelRatio(dpr);
+      renderer.setSize(w, h, false);
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      const rtW = Math.max(1, Math.round(w * dpr));
+      const rtH = Math.max(1, Math.round(h * dpr));
+      plainRT.setSize(rtW, rtH);
+      paintRT.setSize(rtW, rtH);
+      postMat.uniforms.uRes.value.set(rtW, rtH);
+      postMat.uniforms.uDpr.value = dpr;
+      ffMat.uniforms.uDpr.value = dpr;
+    }
+    resize();
+    window.addEventListener('resize', resize);
+
+    // DOM Controls
+    const sliderSplit = document.getElementById('slider-split');
+    const sliderExplode = document.getElementById('slider-explode');
+    const sliderDusk = document.getElementById('slider-dusk');
+    const outSplit = document.getElementById('out-split');
+    const outExplode = document.getElementById('out-explode');
+    const outDusk = document.getElementById('out-dusk');
+    const btnExplode = document.getElementById('btn-explode');
+    const btnSplit = document.getElementById('btn-split');
+    const btnOrbit = document.getElementById('btn-orbit');
+    const btnReset = document.getElementById('btn-reset');
+    const presetButtons = Array.from(document.querySelectorAll('[data-dusk]'));
+    const splitBadges = document.getElementById('split-badges');
+    const gestureHint = document.getElementById('gesture-hint');
+    const controlDock = document.getElementById('control-dock');
+    const btnMobileToggle = document.getElementById('btn-mobile-toggle');
+
+    function syncRangeCSS(input) {
+      input.style.setProperty('--attr-min', input.min || '0');
+      input.style.setProperty('--attr-max', input.max || '100');
+      input.style.setProperty('--control-value', input.value);
+    }
+
+    function formatSplit(v) {
+      if (v <= 0.01) return 'Painted';
+      if (v >= 0.99) return 'Raw 3D';
+      return `${Math.round(v * 100)}% Split`;
+    }
+
+    function formatDusk(v) {
+      if (v < 0.25) return 'Daylight';
+      if (v < 0.72) return 'Golden Hour';
+      return 'Twilight';
+    }
+
+    function syncUI() {
+      const spPct = Math.round(state.targetSplit * 100);
+      sliderSplit.value = String(spPct);
+      const spText = formatSplit(state.targetSplit);
+      outSplit.textContent = spText;
+      sliderSplit.setAttribute('aria-valuetext', spText);
+      syncRangeCSS(sliderSplit);
+
+      const exPct = Math.round(state.targetExplode * 100);
+      sliderExplode.value = String(exPct);
+      outExplode.textContent = `${exPct}%`;
+      sliderExplode.setAttribute('aria-valuetext', `${exPct}%`);
+      syncRangeCSS(sliderExplode);
+
+      const duPct = Math.round(state.targetDusk * 100);
+      sliderDusk.value = String(duPct);
+      const duText = formatDusk(state.targetDusk);
+      outDusk.textContent = duText;
+      sliderDusk.setAttribute('aria-valuetext', duText);
+      syncRangeCSS(sliderDusk);
+
+      btnExplode.setAttribute('aria-pressed', String(state.targetExplode > 0.5));
+      btnExplode.textContent = state.targetExplode > 0.5 ? 'Assemble 3D Shell' : 'Explode 3D Shell';
+      btnSplit.setAttribute('aria-pressed', String(state.targetSplit > 0.05 && state.targetSplit < 0.95));
+      btnOrbit.setAttribute('aria-pressed', String(state.autoOrbit));
+
+      for (const b of presetButtons) {
+        const pv = Number(b.dataset.dusk);
+        b.classList.toggle('active', Math.abs(state.targetDusk - pv) < 0.16);
+      }
+    }
+
+    sliderSplit.addEventListener('input', () => {
+      state.targetSplit = Number(sliderSplit.value) / 100;
+      syncUI();
+    });
+    sliderExplode.addEventListener('input', () => {
+      state.targetExplode = Number(sliderExplode.value) / 100;
+      syncUI();
+    });
+    sliderDusk.addEventListener('input', () => {
+      state.targetDusk = Number(sliderDusk.value) / 100;
+      syncUI();
+    });
+
+    btnExplode.addEventListener('click', () => {
+      state.targetExplode = state.targetExplode > 0.5 ? 0.0 : 1.0;
+      syncUI();
+    });
+    btnSplit.addEventListener('click', () => {
+      state.targetSplit = (state.targetSplit > 0.05 && state.targetSplit < 0.95) ? 0.0 : 0.50;
+      syncUI();
+    });
+    for (const b of presetButtons) {
+      b.addEventListener('click', () => {
+        state.targetDusk = Number(b.dataset.dusk);
+        syncUI();
+      });
+    }
+    btnOrbit.addEventListener('click', () => {
+      state.autoOrbit = !state.autoOrbit;
+      syncUI();
+    });
+    btnReset.addEventListener('click', () => {
+      state.targetYaw = -0.28;
+      state.targetPitch = 0.17;
+      state.targetRadius = defaultRadiusForViewport();
+      state.targetExplode = 0.0;
+      state.targetSplit = 0.0;
+      state.targetDusk = 0.0;
+      state.autoOrbit = !prefersReducedMotion;
+      syncUI();
+    });
+
+    btnMobileToggle.addEventListener('click', () => {
+      const collapsed = controlDock.classList.toggle('collapsed');
+      btnMobileToggle.setAttribute('aria-expanded', String(!collapsed));
+      btnMobileToggle.textContent = collapsed ? 'Controls' : 'Hide';
+    });
+
+    syncUI();
+
+    // Pointer Orbit & Touch Pinch
+    const activePointers = new Map();
+    let prevPinchDist = null;
+    let hintDismissed = false;
+
+    function dismissHint() {
+      if (!hintDismissed) {
+        hintDismissed = true;
+        gestureHint.classList.add('hidden');
+      }
+    }
+
+    const canvas = renderer.domElement;
+    canvas.addEventListener('pointerdown', (e) => {
+      canvas.setPointerCapture(e.pointerId);
+      activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      canvas.classList.add('dragging');
+      if (state.autoOrbit) {
+        state.autoOrbit = false;
+        syncUI();
+      }
+      dismissHint();
+      if (activePointers.size === 2) {
+        const [p1, p2] = Array.from(activePointers.values());
+        prevPinchDist = Math.hypot(p2.x - p1.x, p2.y - p1.y);
+      }
+    });
+
+    canvas.addEventListener('pointermove', (e) => {
+      if (!activePointers.has(e.pointerId)) return;
+      const prev = activePointers.get(e.pointerId);
+      const dx = e.clientX - prev.x;
+      const dy = e.clientY - prev.y;
+      activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+      if (activePointers.size === 1) {
+        state.targetYaw -= dx * 0.0075;
+        state.targetPitch = clamp(state.targetPitch + dy * 0.006, -0.16, 0.92);
+      } else if (activePointers.size === 2) {
+        const [p1, p2] = Array.from(activePointers.values());
+        const dist = Math.hypot(p2.x - p1.x, p2.y - p1.y);
+        if (prevPinchDist !== null && dist > 10) {
+          const delta = prevPinchDist - dist;
+          state.targetRadius = clamp(state.targetRadius + delta * 0.022, 4.4, 13.5);
+        }
+        prevPinchDist = dist;
+      }
+    });
+
+    const endPointer = (e) => {
+      activePointers.delete(e.pointerId);
+      if (activePointers.size < 2) prevPinchDist = null;
+      if (activePointers.size === 0) canvas.classList.remove('dragging');
+    };
+    canvas.addEventListener('pointerup', endPointer);
+    canvas.addEventListener('pointercancel', endPointer);
+
+    canvas.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      state.targetRadius = clamp(state.targetRadius + e.deltaY * 0.0045, 4.4, 13.5);
+      dismissHint();
+    }, { passive: false });
+
+    canvas.addEventListener('dblclick', () => {
+      state.targetYaw = -0.28;
+      state.targetPitch = 0.17;
+      state.targetRadius = defaultRadiusForViewport();
+    });
+
+    // Render Step
+    function applySceneAndRender() {
+      sharedU.uTime.value = state.time;
+      sharedU.uExplode.value = state.explode;
+      sharedU.uDusk.value = state.dusk;
+      sharedU.uGlow.value = lerp(0.26, 1.32, state.dusk);
+
+      const sunElev = lerp(0.66, 0.14, state.dusk);
+      const sunAz = lerp(0.62, 0.36, state.dusk);
+      sharedU.uSunDir.value.set(sunAz, sunElev, 0.44).normalize();
+
+      const effRadius = state.radius + 1.35 * state.explode;
+      const cosP = Math.cos(state.pitch);
+      const camX = Math.sin(state.yaw) * cosP * effRadius;
+      const camY = 0.28 + Math.sin(state.pitch) * effRadius + 0.30 * state.explode;
+      const camZ = Math.cos(state.yaw) * cosP * effRadius;
+      camera.position.set(camX, camY, camZ);
+      camera.lookAt(0.0, 0.28, 0.0);
+
+      postMat.uniforms.uSplitX.value = state.split;
+      splitBadges.classList.toggle('visible', state.split > 0.06 && state.split < 0.94);
+
+      if (state.split > 0.002) {
+        renderer.setRenderTarget(plainRT);
+        renderer.render(plainScene, camera);
+      }
+      if (state.split < 0.998) {
+        renderer.setRenderTarget(paintRT);
+        renderer.render(paintScene, camera);
+      }
+      renderer.setRenderTarget(null);
+      renderer.render(postScene, postCam);
+    }
+
+    let lastTs = performance.now();
+    function tick(ts) {
+      const dt = Math.min(0.05, Math.max(0.001, (ts - lastTs) / 1000));
+      lastTs = ts;
+      state.time += dt;
+
+      if (state.autoOrbit && activePointers.size === 0) {
+        state.targetYaw += dt * 0.16;
+      }
+
+      const k = 1 - Math.exp(-dt * 9.0);
+      state.yaw = lerp(state.yaw, state.targetYaw, k);
+      state.pitch = lerp(state.pitch, state.targetPitch, k);
+      state.radius = lerp(state.radius, state.targetRadius, k);
+      state.explode = lerp(state.explode, state.targetExplode, k);
+      state.dusk = lerp(state.dusk, state.targetDusk, k);
+      state.split = lerp(state.split, state.targetSplit, k);
+
+      applySceneAndRender();
+      requestAnimationFrame(tick);
+    }
+
+    // Expose deterministic API for automated verification
+    window.__DEMO_API__ = {
+      stats: {
+        surfaceDabs: N_SURF,
+        blossomDabs: N_BLOSSOM,
+        waterDabs: N_WATER,
+        ribbons: ribbonSpecs.length,
+        petals3D: N_PETALS,
+        total: totalStrokes,
+      },
+      getState: () => ({
+        yaw: state.yaw,
+        pitch: state.pitch,
+        radius: state.radius,
+        explode: state.explode,
+        dusk: state.dusk,
+        split: state.split,
+        autoOrbit: state.autoOrbit,
+      }),
+      setState: (patch = {}, snap = true) => {
+        for (const [key, val] of Object.entries(patch)) {
+          if (key === 'yaw') { state.targetYaw = val; if (snap) state.yaw = val; }
+          if (key === 'pitch') { state.targetPitch = val; if (snap) state.pitch = val; }
+          if (key === 'radius') { state.targetRadius = val; if (snap) state.radius = val; }
+          if (key === 'explode') { state.targetExplode = val; if (snap) state.explode = val; }
+          if (key === 'dusk') { state.targetDusk = val; if (snap) state.dusk = val; }
+          if (key === 'split') { state.targetSplit = val; if (snap) state.split = val; }
+          if (key === 'autoOrbit') { state.autoOrbit = Boolean(val); }
+        }
+        syncUI();
+        applySceneAndRender();
+      },
+    };
+
+    applySceneAndRender();
+    window.__READY__ = true;
+    requestAnimationFrame(tick);
+  </script>
+</body>
+</html>
