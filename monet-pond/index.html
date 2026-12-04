@@ -21,33 +21,46 @@
   <meta name="twitter:title" content="Monet Twilight Pond — 25,920 Procedural Oil Brushstrokes" />
   <meta name="twitter:description" content="Inspired by @MaximeHeckel's procedural oil painting shader: a living Monet-style twilight pond in pure WebGL2 with shifting sunset light and procedural audio." />
   <meta name="twitter:image" content="https://ottershrine.github.io/monet-pond/preview.jpg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
 
   <style>
-    :root {
-      --bg: #080c16;
-      --glass: rgba(10, 15, 26, 0.76);
-      --glass-strong: rgba(10, 15, 26, 0.88);
-      --border: rgba(255, 255, 255, 0.14);
-      --border-hover: rgba(251, 191, 36, 0.48);
-      --text: #f8fafc;
-      --muted: #cbd5e1;
-      --cyan: #38bdf8;
-      --amber: #fbbf24;
-      --emerald: #4ade80;
-      --coral: #fb7185;
-      --radius-pill: 999px;
-      --radius-dock: 18px;
-      --shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
-      --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+    @media (prefers-reduced-motion: no-preference) {
+      @view-transition {
+        navigation: auto;
+      }
     }
 
-    * {
+    :root {
+      --bg: #070709;
+      --glass: rgba(11, 11, 15, 0.58);
+      --glass-strong: rgba(12, 12, 17, 0.84);
+      --border: rgba(255, 255, 255, 0.11);
+      --border-hover: rgba(232, 184, 109, 0.48);
+      --ivory: #f5efe6;
+      --text: #ece7df;
+      --muted: #a49e95;
+      --gold: #e8b86d;
+      --cyan: #7dd3fc;
+      --emerald: #5eead4;
+      --coral: #fb7185;
+      --radius-pill: 999px;
+      --radius-dock: 20px;
+      --shadow: 0 14px 40px rgba(0, 0, 0, 0.48);
+      --font-display: "Instrument Serif", Georgia, serif;
+      --font: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+      --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    html, body, div, header, nav, section, span, a, button, label, output, input {
       box-sizing: border-box;
-      margin: 0;
-      padding: 0;
     }
 
     html, body {
+      margin: 0;
+      padding: 0;
       width: 100dvw;
       height: 100dvh;
       overflow: hidden;
@@ -73,22 +86,74 @@
       inset: 0;
       pointer-events: none;
       z-index: 10;
+      transition: opacity 420ms var(--ease-out);
     }
 
-    body.hud-hidden .hud-layer {
+    body.hud-hidden .hud-layer,
+    body.hud-hidden .cinema-restore {
       display: none;
+    }
+
+    body.hud-idle .hud-layer {
+      opacity: 0.34;
+    }
+
+    body.hud-idle .hud-layer:hover,
+    body.hud-idle .hud-layer:focus-within {
+      opacity: 1;
+    }
+
+    body.cinema-mode .hud-layer {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    body.cinema-mode .hud-layer * {
+      pointer-events: none !important;
+    }
+
+    .cinema-restore {
+      position: fixed;
+      right: max(16px, env(safe-area-inset-right));
+      bottom: max(16px, env(safe-area-inset-bottom));
+      z-index: 20;
+      display: none;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 14px;
+      border-radius: var(--radius-pill);
+      background: var(--glass);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      color: var(--ivory);
+      font-family: var(--font);
+      font-size: 0.76rem;
+      font-weight: 600;
+      cursor: pointer;
+      box-shadow: var(--shadow);
+      opacity: 0.72;
+      transition: opacity 180ms ease, border-color 180ms ease;
+    }
+
+    .cinema-restore:hover {
+      opacity: 1;
+      border-color: var(--border-hover);
+    }
+
+    body.cinema-mode .cinema-restore {
+      display: inline-flex;
     }
 
     .top-bar {
       position: fixed;
-      top: max(14px, env(safe-area-inset-top));
-      left: max(14px, env(safe-area-inset-left));
-      right: max(14px, env(safe-area-inset-right));
+      top: max(16px, env(safe-area-inset-top));
+      left: max(16px, env(safe-area-inset-left));
+      right: max(16px, env(safe-area-inset-right));
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 10px;
-      flex-wrap: wrap;
       pointer-events: none;
     }
 
@@ -100,6 +165,54 @@
       pointer-events: auto;
     }
 
+    .brand-bar {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 6px 14px 6px 8px;
+      border-radius: var(--radius-pill);
+      background: var(--glass);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(20px) saturate(140%);
+      -webkit-backdrop-filter: blur(20px) saturate(140%);
+      box-shadow: var(--shadow);
+    }
+
+    .back-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 5px 10px;
+      border-radius: var(--radius-pill);
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--ivory);
+      text-decoration: none;
+      font-size: 0.76rem;
+      font-weight: 600;
+      transition: background 160ms ease;
+    }
+
+    .back-link:hover {
+      background: rgba(255, 255, 255, 0.14);
+    }
+
+    .piece-title {
+      font-family: var(--font-display);
+      font-size: 1.18rem;
+      line-height: 1;
+      color: var(--ivory);
+      letter-spacing: -0.01em;
+    }
+
+    .piece-meta {
+      font-family: var(--font-mono);
+      font-size: 0.67rem;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+      padding-left: 10px;
+      border-left: 1px solid var(--border);
+    }
+
     .hud-pill {
       display: inline-flex;
       align-items: center;
@@ -108,67 +221,80 @@
       border-radius: var(--radius-pill);
       background: var(--glass);
       border: 1px solid var(--border);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
-      color: var(--text);
+      backdrop-filter: blur(20px) saturate(140%);
+      -webkit-backdrop-filter: blur(20px) saturate(140%);
+      color: var(--ivory);
       text-decoration: none;
-      font-size: clamp(0.74rem, 0.72rem + 0.18vw, 0.84rem);
+      font-family: var(--font);
+      font-size: 0.77rem;
       font-weight: 600;
       line-height: 1;
-      letter-spacing: -0.01em;
       box-shadow: var(--shadow);
-      transition: border-color 140ms ease, background 140ms ease;
+      cursor: pointer;
+      transition: border-color 160ms ease, background 160ms ease, transform 180ms var(--ease-out);
     }
 
-    a.hud-pill:hover {
+    .hud-pill:hover {
       border-color: var(--border-hover);
       background: var(--glass-strong);
+      transform: translateY(-1px);
     }
 
-    a.hud-pill:focus-visible,
+    .follow-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 8px 15px;
+      border-radius: var(--radius-pill);
+      background: var(--ivory);
+      color: #09090c;
+      border: 1px solid rgba(255, 255, 255, 0.45);
+      text-decoration: none;
+      font-size: 0.78rem;
+      font-weight: 700;
+      line-height: 1;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.38);
+      transition: transform 180ms var(--ease-out), background 160ms ease;
+    }
+
+    .follow-pill:hover {
+      transform: translateY(-1px);
+      background: #ffffff;
+    }
+
+    .x-icon {
+      width: 12px;
+      height: 12px;
+      fill: currentColor;
+      flex-shrink: 0;
+    }
+
+    a:focus-visible,
     button:focus-visible {
-      outline: 2px solid var(--amber);
-      outline-offset: 3px;
-    }
-
-    .hud-pill .accent {
-      color: var(--amber);
-    }
-
-    .hud-pill .cyan {
-      color: var(--cyan);
+      outline: 2px solid var(--gold);
+      outline-offset: 2px;
     }
 
     .dot {
-      width: 7px;
-      height: 7px;
+      width: 6px;
+      height: 6px;
       border-radius: 50%;
       flex-shrink: 0;
     }
 
-    .dot.amber {
-      background: var(--amber);
-      box-shadow: 0 0 10px rgba(251, 191, 36, 0.85);
-    }
-
-    .dot.coral {
-      background: var(--coral);
-    }
-
-    .dot.emerald {
-      background: var(--emerald);
-    }
+    .dot.coral { background: var(--coral); }
+    .dot.emerald { background: var(--emerald); }
 
     .split-badges {
       position: fixed;
-      top: calc(max(14px, env(safe-area-inset-top)) + 52px);
-      left: max(14px, env(safe-area-inset-left));
-      right: max(14px, env(safe-area-inset-right));
+      top: calc(max(16px, env(safe-area-inset-top)) + 54px);
+      left: max(16px, env(safe-area-inset-left));
+      right: max(16px, env(safe-area-inset-right));
       display: flex;
       justify-content: space-between;
       pointer-events: none;
       opacity: 0;
-      transition: opacity 180ms ease;
+      transition: opacity 200ms ease;
     }
 
     .split-badges.visible {
@@ -179,145 +305,182 @@
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      padding: 6px 11px;
+      padding: 5px 11px;
       border-radius: var(--radius-pill);
-      background: rgba(10, 15, 26, 0.82);
+      background: var(--glass-strong);
       border: 1px solid var(--border);
-      font-size: 0.72rem;
-      font-weight: 700;
-      letter-spacing: 0.03em;
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      letter-spacing: 0.05em;
       text-transform: uppercase;
-      color: var(--text);
+      color: var(--ivory);
     }
 
     .gesture-hint {
       position: fixed;
       left: 50%;
-      bottom: calc(max(14px, env(safe-area-inset-bottom)) + 136px);
+      bottom: calc(max(16px, env(safe-area-inset-bottom)) + 68px);
       transform: translateX(-50%);
-      padding: 6px 13px;
+      padding: 6px 14px;
       border-radius: var(--radius-pill);
-      background: rgba(10, 15, 26, 0.72);
+      background: rgba(10, 10, 14, 0.56);
       border: 1px solid var(--border);
-      color: var(--muted);
-      font-size: 0.76rem;
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      color: rgba(236, 231, 223, 0.82);
+      font-size: 0.74rem;
       font-weight: 500;
       white-space: nowrap;
       pointer-events: none;
-      transition: opacity 280ms ease;
+      transition: opacity 360ms ease, transform 360ms ease;
     }
 
     .gesture-hint.hidden {
       opacity: 0;
+      transform: translate(-50%, 6px);
     }
 
     .dock-wrap {
       position: fixed;
       left: max(14px, env(safe-area-inset-left));
       right: max(14px, env(safe-area-inset-right));
-      bottom: max(14px, env(safe-area-inset-bottom));
+      bottom: max(16px, env(safe-area-inset-bottom));
       display: flex;
-      justify-content: center;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
       pointer-events: none;
     }
 
     .dock {
-      container-type: inline-size;
-      width: min(760px, 100%);
-      padding: 12px 15px;
-      border-radius: var(--radius-dock);
+      width: fit-content;
+      max-width: min(760px, 100%);
+      padding: 6px 8px;
+      border-radius: 26px;
       background: var(--glass);
       border: 1px solid var(--border);
-      backdrop-filter: blur(16px);
-      -webkit-backdrop-filter: blur(16px);
+      backdrop-filter: blur(22px) saturate(145%);
+      -webkit-backdrop-filter: blur(22px) saturate(145%);
       box-shadow: var(--shadow);
       pointer-events: auto;
       display: flex;
       flex-direction: column;
-      gap: 10px;
+      gap: 0;
+      transition: border-color 200ms ease, background 200ms ease;
     }
 
-    .dock-header-mobile {
-      display: none;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-    }
-
-    .dock-title-mobile {
-      font-size: 0.8rem;
-      font-weight: 700;
-      color: var(--text);
-      display: inline-flex;
-      align-items: center;
-      gap: 7px;
-    }
-
-    .mobile-toggle-btn {
-      background: rgba(255, 255, 255, 0.08);
-      border: 1px solid var(--border);
-      color: var(--text);
-      border-radius: var(--radius-pill);
-      padding: 5px 11px;
-      font-size: 0.74rem;
-      font-weight: 600;
-      cursor: pointer;
+    .dock:not(.collapsed) {
+      width: min(720px, 100%);
+      padding: 12px 14px 10px;
+      border-radius: var(--radius-dock);
+      background: var(--glass-strong);
+      gap: 12px;
     }
 
     .dock-body {
       display: flex;
-      flex-direction: column;
+      flex-direction: column-reverse;
       gap: 10px;
+    }
+
+    .dock.collapsed .sliders-tray {
+      display: none;
     }
 
     .actions-row {
       display: flex;
       align-items: center;
-      justify-content: space-between;
-      gap: 8px;
+      justify-content: center;
+      gap: 6px;
       flex-wrap: wrap;
+    }
+
+    .dock:not(.collapsed) .actions-row {
+      justify-content: space-between;
+    }
+
+    .divider {
+      width: 1px;
+      height: 16px;
+      background: var(--border);
+      margin-inline: 2px;
     }
 
     .chip-group {
       display: flex;
       align-items: center;
-      gap: 6px;
+      gap: 4px;
       flex-wrap: wrap;
     }
 
     .chip {
       appearance: none;
-      border: 1px solid var(--border);
-      background: rgba(255, 255, 255, 0.06);
-      color: var(--text);
+      border: 1px solid transparent;
+      background: transparent;
+      color: rgba(236, 231, 223, 0.8);
       border-radius: var(--radius-pill);
-      padding: 7px 12px;
+      padding: 7px 11px;
       font-family: inherit;
-      font-size: clamp(0.74rem, 0.72rem + 0.14vw, 0.82rem);
-      font-weight: 650;
+      font-size: 0.76rem;
+      font-weight: 600;
       line-height: 1;
       cursor: pointer;
-      transition: background 140ms ease, border-color 140ms ease, color 140ms ease;
+      transition: background 150ms ease, border-color 150ms ease, color 150ms ease;
       white-space: nowrap;
     }
 
     .chip:hover {
-      background: rgba(255, 255, 255, 0.13);
-      border-color: rgba(255, 255, 255, 0.28);
+      background: rgba(255, 255, 255, 0.09);
+      color: var(--ivory);
     }
 
     .chip[aria-pressed="true"],
     .chip.active {
-      background: rgba(251, 191, 36, 0.2);
-      border-color: rgba(251, 191, 36, 0.72);
-      color: #fef3c7;
+      background: rgba(232, 184, 109, 0.2);
+      border-color: rgba(232, 184, 109, 0.55);
+      color: var(--ivory);
     }
 
     .chip.cyan-active[aria-pressed="true"],
     .chip.cyan-active.active {
-      background: rgba(56, 189, 248, 0.2);
-      border-color: rgba(56, 189, 248, 0.72);
+      background: rgba(125, 211, 252, 0.18);
+      border-color: rgba(125, 211, 252, 0.52);
       color: #e0f2fe;
+    }
+
+    .chip.tune-btn {
+      background: rgba(255, 255, 255, 0.07);
+      border-color: var(--border);
+      color: var(--ivory);
+    }
+
+    .sliders-tray {
+      container-type: inline-size;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .tray-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 0.72rem;
+      color: var(--muted);
+    }
+
+    .tray-meta a {
+      color: var(--gold);
+      text-decoration: none;
+    }
+
+    .tray-meta a:hover {
+      text-decoration: underline;
     }
 
     .sliders-grid {
@@ -339,30 +502,31 @@
       align-items: baseline;
       justify-content: space-between;
       gap: 6px;
-      font-size: 0.74rem;
+      font-size: 0.72rem;
     }
 
     .slider-meta label {
       color: var(--muted);
-      font-weight: 600;
+      font-weight: 500;
     }
 
     .slider-meta output {
-      color: var(--text);
-      font-weight: 700;
+      color: var(--ivory);
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
       font-variant-numeric: tabular-nums;
       white-space: nowrap;
     }
 
     /* Native range slider styling (separate WebKit & Firefox blocks) */
     input[type="range"] {
-      --slider-track-size: 0.375rem;
-      --slider-thumb-size: 1.05rem;
+      --slider-track-size: 0.25rem;
+      --slider-thumb-size: 0.88rem;
       --slider-track-radius: 999px;
       --slider-thumb-radius: 50%;
-      --slider-track-color: rgba(255, 255, 255, 0.24);
-      --slider-fill-color: var(--amber);
-      --slider-thumb-color: #ffffff;
+      --slider-track-color: rgba(255, 255, 255, 0.18);
+      --slider-fill-color: var(--gold);
+      --slider-thumb-color: var(--ivory);
       --slider-direction: to right;
       --attr-min: attr(min type(<number>), 0);
       --attr-max: attr(max type(<number>), 100);
@@ -373,11 +537,10 @@
 
       appearance: none;
       inline-size: 100%;
-      block-size: 2.25rem;
+      block-size: 1.9rem;
       margin: 0;
       padding: 0;
       border: 0;
-      border-radius: 0;
       background: transparent;
       cursor: pointer;
     }
@@ -395,7 +558,6 @@
       }
     }
 
-    /* WebKit / Blink */
     input[type="range"]::-webkit-slider-runnable-track {
       block-size: var(--slider-track-size);
       border: 0;
@@ -419,7 +581,6 @@
       box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
     }
 
-    /* Firefox */
     input[type="range"]::-moz-range-track {
       block-size: var(--slider-track-size);
       border: 0;
@@ -447,40 +608,29 @@
       outline-offset: 4px;
     }
 
-    @container (max-width: 580px) {
+    @container (max-width: 560px) {
       .sliders-grid {
         grid-template-columns: 1fr;
-        gap: 4px;
-      }
-      input[type="range"] {
-        block-size: 2rem;
+        gap: 6px;
       }
     }
 
-    @media (max-width: 680px) {
-      .stat-pill,
-      .credit-pill {
-        display: none;
-      }
-      .dock {
-        padding: 10px 12px;
-        gap: 8px;
-      }
-      .dock-header-mobile {
-        display: flex;
-      }
-      .dock.collapsed .dock-body {
-        display: none;
-      }
+    @media (max-width: 720px) {
+      .piece-meta,
+      .next-lab-pill,
+      .divider,
       .gesture-hint {
         display: none;
       }
-      .split-badges {
-        top: calc(max(14px, env(safe-area-inset-top)) + 48px);
+      .piece-title {
+        font-size: 1rem;
       }
-      .split-tag {
-        font-size: 0.66rem;
-        padding: 5px 9px;
+      .chip {
+        padding: 6px 9px;
+        font-size: 0.72rem;
+      }
+      .follow-pill span {
+        display: none;
       }
     }
   </style>
@@ -494,21 +644,25 @@
   </script>
 </head>
 <body>
+  <button type="button" class="cinema-restore" id="btn-restore-ui" aria-label="Show controls">Show UI (H)</button>
+
   <div class="hud-layer">
     <header class="top-bar">
-      <nav class="nav-group" aria-label="Ottershrine navigation">
-        <a class="hud-pill" href="https://ottershrine.github.io/">← All Labs</a>
-        <a class="hud-pill" href="https://x.com/ottershrine" target="_blank" rel="noopener">
-          Built by <span class="accent">@ottershrine</span>
-        </a>
-        <a class="hud-pill credit-pill" href="https://x.com/MaximeHeckel/status/2128146667853787474" target="_blank" rel="noopener">
-          Inspired by <span class="cyan">@MaximeHeckel</span>
-        </a>
-      </nav>
-      <div class="hud-pill stat-pill" aria-live="polite">
-        <span class="dot amber" aria-hidden="true"></span>
-        <span><strong>25,920</strong> oil brushstrokes · WebGL2</span>
+      <div class="nav-group">
+        <div class="brand-bar">
+          <a class="back-link" href="../">← Gallery</a>
+          <span class="piece-title">Monet Twilight Pond</span>
+          <span class="piece-meta">25,920 strokes</span>
+        </div>
       </div>
+      <nav class="nav-group" aria-label="Exhibition navigation">
+        <a class="hud-pill next-lab-pill" href="../otter-shrine-brushstrokes/">Next Lab →</a>
+        <a class="follow-pill" href="https://x.com/ottershrine" target="_blank" rel="noopener">
+          <svg class="x-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>
+          Follow <span>@ottershrine</span>
+        </a>
+        <button type="button" class="hud-pill" id="btn-cinema" title="Hide interface (H)" aria-label="Hide interface">Hide UI</button>
+      </nav>
     </header>
 
     <div class="split-badges" id="split-badges" aria-hidden="true">
@@ -516,15 +670,10 @@
       <span class="split-tag"><span class="dot emerald"></span>25,920 Impasto Strokes</span>
     </div>
 
-    <div class="gesture-hint" id="gesture-hint">Move cursor or drag to sweep gallery light across the oil brushstrokes</div>
+    <div class="gesture-hint" id="gesture-hint">Move cursor across the painting to sweep gallery light</div>
 
     <div class="dock-wrap">
-      <section class="dock" id="control-dock" aria-label="Monet Twilight Pond Controls">
-        <div class="dock-header-mobile">
-          <span class="dock-title-mobile"><span class="dot amber" aria-hidden="true"></span>25,920 oil brushstrokes</span>
-          <button type="button" class="mobile-toggle-btn" id="btn-mobile-toggle" aria-expanded="true" aria-controls="dock-body">Hide</button>
-        </div>
-
+      <section class="dock collapsed" id="control-dock" aria-label="Monet Twilight Pond Controls">
         <div class="dock-body" id="dock-body">
           <div class="actions-row">
             <div class="chip-group">
@@ -532,40 +681,48 @@
               <button type="button" class="chip cyan-active" id="btn-sound" aria-pressed="false">Sound: Off</button>
               <button type="button" class="chip cyan-active" id="btn-split" aria-pressed="false">50/50 Split</button>
             </div>
+            <span class="divider" aria-hidden="true"></span>
             <div class="chip-group" role="group" aria-label="Time of day presets">
-              <button type="button" class="chip active" id="btn-auto-dusk" data-mode="auto">Auto Cycle</button>
+              <button type="button" class="chip active" id="btn-auto-dusk" data-mode="auto">Auto</button>
               <button type="button" class="chip" data-dusk="0">Sunset</button>
               <button type="button" class="chip" data-dusk="0.48">Dusk</button>
               <button type="button" class="chip" data-dusk="1">Twilight</button>
             </div>
+            <span class="divider" aria-hidden="true"></span>
             <div class="chip-group">
-              <button type="button" class="chip" id="btn-reset">Reset</button>
+              <button type="button" class="chip tune-btn" id="btn-mobile-toggle" aria-expanded="false" aria-controls="sliders-tray">Tune</button>
             </div>
           </div>
 
-          <div class="sliders-grid">
-            <div class="slider-field">
-              <div class="slider-meta">
-                <label for="slider-dusk">Sunset → Twilight</label>
-                <output for="slider-dusk" id="out-dusk">Auto</output>
+          <div class="sliders-tray" id="sliders-tray">
+            <div class="sliders-grid">
+              <div class="slider-field">
+                <div class="slider-meta">
+                  <label for="slider-dusk">Sunset → Twilight</label>
+                  <output for="slider-dusk" id="out-dusk">Auto</output>
+                </div>
+                <input type="range" id="slider-dusk" min="0" max="100" step="1" value="35" aria-label="Sunset to starlit twilight lighting" aria-valuetext="35% dusk" />
               </div>
-              <input type="range" id="slider-dusk" min="0" max="100" step="1" value="35" aria-label="Sunset to starlit twilight lighting" aria-valuetext="35% dusk" />
-            </div>
 
-            <div class="slider-field">
-              <div class="slider-meta">
-                <label for="slider-relief">Impasto Relief</label>
-                <output for="slider-relief" id="out-relief">100%</output>
+              <div class="slider-field">
+                <div class="slider-meta">
+                  <label for="slider-relief">Impasto Relief</label>
+                  <output for="slider-relief" id="out-relief">100%</output>
+                </div>
+                <input type="range" id="slider-relief" min="0" max="200" step="1" value="100" aria-label="Oil brushstroke impasto relief strength" aria-valuetext="100%" />
               </div>
-              <input type="range" id="slider-relief" min="0" max="200" step="1" value="100" aria-label="Oil brushstroke impasto relief strength" aria-valuetext="100%" />
-            </div>
 
-            <div class="slider-field">
-              <div class="slider-meta">
-                <label for="slider-split">Raw → Painted Split</label>
-                <output for="slider-split" id="out-split">Painted</output>
+              <div class="slider-field">
+                <div class="slider-meta">
+                  <label for="slider-split">Raw → Painted Split</label>
+                  <output for="slider-split" id="out-split">Painted</output>
+                </div>
+                <input type="range" id="slider-split" class="slider-cyan" min="0" max="100" step="1" value="0" aria-label="Procedural source to impasto brushstrokes split wipe" aria-valuetext="100% painted" />
               </div>
-              <input type="range" id="slider-split" class="slider-cyan" min="0" max="100" step="1" value="0" aria-label="Procedural source to impasto brushstrokes split wipe" aria-valuetext="100% painted" />
+            </div>
+            <div class="tray-meta">
+              <span>Inspired by <a href="https://x.com/MaximeHeckel/status/2128146667853787474" target="_blank" rel="noopener">@MaximeHeckel</a> · Press <kbd>H</kbd> for pure cinema view</span>
+              <button type="button" class="chip" id="btn-reset">Reset</button>
             </div>
           </div>
         </div>
@@ -1686,9 +1843,39 @@
 
     btnMobileToggle.addEventListener('click', () => {
       const collapsed = dock.classList.toggle('collapsed');
-      btnMobileToggle.textContent = collapsed ? 'Controls' : 'Hide';
+      btnMobileToggle.textContent = collapsed ? 'Tune' : 'Done';
       btnMobileToggle.setAttribute('aria-expanded', String(!collapsed));
+      if (!collapsed) document.body.classList.remove('hud-idle');
     });
+
+    const btnCinema = document.getElementById('btn-cinema');
+    const btnRestoreUi = document.getElementById('btn-restore-ui');
+    function toggleCinemaMode(force) {
+      const next = typeof force === 'boolean' ? force : !document.body.classList.contains('cinema-mode');
+      document.body.classList.toggle('cinema-mode', next);
+    }
+    btnCinema?.addEventListener('click', () => toggleCinemaMode(true));
+    btnRestoreUi?.addEventListener('click', () => toggleCinemaMode(false));
+    window.addEventListener('keydown', (e) => {
+      if (e.key.toLowerCase() === 'h' && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        toggleCinemaMode();
+      }
+    });
+
+    // Gentle auto-dimming when idle so the painting owns the screen
+    let idleTimer = null;
+    function bumpHudActivity() {
+      document.body.classList.remove('hud-idle');
+      clearTimeout(idleTimer);
+      idleTimer = setTimeout(() => {
+        if (dock.classList.contains('collapsed') && !document.body.classList.contains('cinema-mode')) {
+          document.body.classList.add('hud-idle');
+        }
+      }, 4800);
+    }
+    window.addEventListener('pointermove', bumpHudActivity, { passive: true });
+    window.addEventListener('pointerdown', bumpHudActivity, { passive: true });
+    bumpHudActivity();
 
     // Pointer steering for 3D gallery raking light + subtle canvas tilt
     function handlePointer(e) {
