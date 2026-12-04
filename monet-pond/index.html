@@ -1,0 +1,1796 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="color-scheme" content="dark" />
+  <title>Monet Twilight Pond — 25,920 Procedural Oil Brushstrokes · @ottershrine</title>
+  <meta name="description" content="Interactive WebGL2 living impasto oil painting inspired by @MaximeHeckel: 25,920 procedural brushstrokes, shifting sunset-to-twilight light, hog-bristle relief normals, and procedural WebAudio soundscape." />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🦦</text></svg>" />
+
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Monet Twilight Pond — 25,920 Procedural Oil Brushstrokes" />
+  <meta property="og:description" content="Living WebGL2 impasto oil painting: move the raking gallery light across 25,920 hog-bristle brushstrokes, shift from sunset to starlit twilight, wipe raw vs. painted, and toggle procedural audio." />
+  <meta property="og:url" content="https://ottershrine.github.io/monet-pond/" />
+  <meta property="og:image" content="https://ottershrine.github.io/monet-pond/preview.jpg" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:site" content="@ottershrine" />
+  <meta name="twitter:title" content="Monet Twilight Pond — 25,920 Procedural Oil Brushstrokes" />
+  <meta name="twitter:description" content="Inspired by @MaximeHeckel's procedural oil painting shader: a living Monet-style twilight pond in pure WebGL2 with shifting sunset light and procedural audio." />
+  <meta name="twitter:image" content="https://ottershrine.github.io/monet-pond/preview.jpg" />
+
+  <style>
+    :root {
+      --bg: #080c16;
+      --glass: rgba(10, 15, 26, 0.76);
+      --glass-strong: rgba(10, 15, 26, 0.88);
+      --border: rgba(255, 255, 255, 0.14);
+      --border-hover: rgba(251, 191, 36, 0.48);
+      --text: #f8fafc;
+      --muted: #cbd5e1;
+      --cyan: #38bdf8;
+      --amber: #fbbf24;
+      --emerald: #4ade80;
+      --coral: #fb7185;
+      --radius-pill: 999px;
+      --radius-dock: 18px;
+      --shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+      --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100dvw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font);
+      -webkit-font-smoothing: antialiased;
+      user-select: none;
+    }
+
+    #webgl-stage {
+      position: fixed;
+      inset: 0;
+      width: 100dvw;
+      height: 100dvh;
+      display: block;
+      touch-action: none;
+      cursor: crosshair;
+    }
+
+    .hud-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    body.hud-hidden .hud-layer {
+      display: none;
+    }
+
+    .top-bar {
+      position: fixed;
+      top: max(14px, env(safe-area-inset-top));
+      left: max(14px, env(safe-area-inset-left));
+      right: max(14px, env(safe-area-inset-right));
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      pointer-events: none;
+    }
+
+    .nav-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      pointer-events: auto;
+    }
+
+    .hud-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 8px 13px;
+      border-radius: var(--radius-pill);
+      background: var(--glass);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      color: var(--text);
+      text-decoration: none;
+      font-size: clamp(0.74rem, 0.72rem + 0.18vw, 0.84rem);
+      font-weight: 600;
+      line-height: 1;
+      letter-spacing: -0.01em;
+      box-shadow: var(--shadow);
+      transition: border-color 140ms ease, background 140ms ease;
+    }
+
+    a.hud-pill:hover {
+      border-color: var(--border-hover);
+      background: var(--glass-strong);
+    }
+
+    a.hud-pill:focus-visible,
+    button:focus-visible {
+      outline: 2px solid var(--amber);
+      outline-offset: 3px;
+    }
+
+    .hud-pill .accent {
+      color: var(--amber);
+    }
+
+    .hud-pill .cyan {
+      color: var(--cyan);
+    }
+
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .dot.amber {
+      background: var(--amber);
+      box-shadow: 0 0 10px rgba(251, 191, 36, 0.85);
+    }
+
+    .dot.coral {
+      background: var(--coral);
+    }
+
+    .dot.emerald {
+      background: var(--emerald);
+    }
+
+    .split-badges {
+      position: fixed;
+      top: calc(max(14px, env(safe-area-inset-top)) + 52px);
+      left: max(14px, env(safe-area-inset-left));
+      right: max(14px, env(safe-area-inset-right));
+      display: flex;
+      justify-content: space-between;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 180ms ease;
+    }
+
+    .split-badges.visible {
+      opacity: 1;
+    }
+
+    .split-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 11px;
+      border-radius: var(--radius-pill);
+      background: rgba(10, 15, 26, 0.82);
+      border: 1px solid var(--border);
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+      color: var(--text);
+    }
+
+    .gesture-hint {
+      position: fixed;
+      left: 50%;
+      bottom: calc(max(14px, env(safe-area-inset-bottom)) + 136px);
+      transform: translateX(-50%);
+      padding: 6px 13px;
+      border-radius: var(--radius-pill);
+      background: rgba(10, 15, 26, 0.72);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 0.76rem;
+      font-weight: 500;
+      white-space: nowrap;
+      pointer-events: none;
+      transition: opacity 280ms ease;
+    }
+
+    .gesture-hint.hidden {
+      opacity: 0;
+    }
+
+    .dock-wrap {
+      position: fixed;
+      left: max(14px, env(safe-area-inset-left));
+      right: max(14px, env(safe-area-inset-right));
+      bottom: max(14px, env(safe-area-inset-bottom));
+      display: flex;
+      justify-content: center;
+      pointer-events: none;
+    }
+
+    .dock {
+      container-type: inline-size;
+      width: min(760px, 100%);
+      padding: 12px 15px;
+      border-radius: var(--radius-dock);
+      background: var(--glass);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      box-shadow: var(--shadow);
+      pointer-events: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .dock-header-mobile {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .dock-title-mobile {
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: var(--text);
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .mobile-toggle-btn {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: var(--radius-pill);
+      padding: 5px 11px;
+      font-size: 0.74rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .dock-body {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .actions-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .chip-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .chip {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text);
+      border-radius: var(--radius-pill);
+      padding: 7px 12px;
+      font-family: inherit;
+      font-size: clamp(0.74rem, 0.72rem + 0.14vw, 0.82rem);
+      font-weight: 650;
+      line-height: 1;
+      cursor: pointer;
+      transition: background 140ms ease, border-color 140ms ease, color 140ms ease;
+      white-space: nowrap;
+    }
+
+    .chip:hover {
+      background: rgba(255, 255, 255, 0.13);
+      border-color: rgba(255, 255, 255, 0.28);
+    }
+
+    .chip[aria-pressed="true"],
+    .chip.active {
+      background: rgba(251, 191, 36, 0.2);
+      border-color: rgba(251, 191, 36, 0.72);
+      color: #fef3c7;
+    }
+
+    .chip.cyan-active[aria-pressed="true"],
+    .chip.cyan-active.active {
+      background: rgba(56, 189, 248, 0.2);
+      border-color: rgba(56, 189, 248, 0.72);
+      color: #e0f2fe;
+    }
+
+    .sliders-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+      align-items: center;
+    }
+
+    .slider-field {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    .slider-meta {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 6px;
+      font-size: 0.74rem;
+    }
+
+    .slider-meta label {
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .slider-meta output {
+      color: var(--text);
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    /* Native range slider styling (separate WebKit & Firefox blocks) */
+    input[type="range"] {
+      --slider-track-size: 0.375rem;
+      --slider-thumb-size: 1.05rem;
+      --slider-track-radius: 999px;
+      --slider-thumb-radius: 50%;
+      --slider-track-color: rgba(255, 255, 255, 0.24);
+      --slider-fill-color: var(--amber);
+      --slider-thumb-color: #ffffff;
+      --slider-direction: to right;
+      --attr-min: attr(min type(<number>), 0);
+      --attr-max: attr(max type(<number>), 100);
+      --control-value: attr(value type(<number>), 0);
+      --slider-progress: calc(
+        progress(var(--control-value), var(--attr-min), var(--attr-max)) * 100%
+      );
+
+      appearance: none;
+      inline-size: 100%;
+      block-size: 2.25rem;
+      margin: 0;
+      padding: 0;
+      border: 0;
+      border-radius: 0;
+      background: transparent;
+      cursor: pointer;
+    }
+
+    input[type="range"].slider-cyan {
+      --slider-fill-color: var(--cyan);
+    }
+
+    @supports not (opacity: progress(1, 0, 100)) {
+      input[type="range"] {
+        --slider-progress: calc(
+          (var(--control-value) - var(--attr-min)) /
+          (var(--attr-max) - var(--attr-min)) * 100%
+        );
+      }
+    }
+
+    /* WebKit / Blink */
+    input[type="range"]::-webkit-slider-runnable-track {
+      block-size: var(--slider-track-size);
+      border: 0;
+      border-radius: var(--slider-track-radius);
+      background: linear-gradient(
+        var(--slider-direction),
+        var(--slider-fill-color) var(--slider-progress),
+        var(--slider-track-color) var(--slider-progress)
+      );
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      inline-size: var(--slider-thumb-size);
+      block-size: var(--slider-thumb-size);
+      margin-block-start: calc((var(--slider-track-size) - var(--slider-thumb-size)) / 2);
+      border: 2px solid var(--slider-fill-color);
+      border-radius: var(--slider-thumb-radius);
+      background: var(--slider-thumb-color);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+    }
+
+    /* Firefox */
+    input[type="range"]::-moz-range-track {
+      block-size: var(--slider-track-size);
+      border: 0;
+      border-radius: var(--slider-track-radius);
+      background: var(--slider-track-color);
+    }
+
+    input[type="range"]::-moz-range-progress {
+      block-size: var(--slider-track-size);
+      border-radius: var(--slider-track-radius);
+      background: var(--slider-fill-color);
+    }
+
+    input[type="range"]::-moz-range-thumb {
+      inline-size: var(--slider-thumb-size);
+      block-size: var(--slider-thumb-size);
+      border: 2px solid var(--slider-fill-color);
+      border-radius: var(--slider-thumb-radius);
+      background: var(--slider-thumb-color);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+    }
+
+    input[type="range"]:focus-visible {
+      outline: 2px solid var(--slider-fill-color);
+      outline-offset: 4px;
+    }
+
+    @container (max-width: 580px) {
+      .sliders-grid {
+        grid-template-columns: 1fr;
+        gap: 4px;
+      }
+      input[type="range"] {
+        block-size: 2rem;
+      }
+    }
+
+    @media (max-width: 680px) {
+      .stat-pill,
+      .credit-pill {
+        display: none;
+      }
+      .dock {
+        padding: 10px 12px;
+        gap: 8px;
+      }
+      .dock-header-mobile {
+        display: flex;
+      }
+      .dock.collapsed .dock-body {
+        display: none;
+      }
+      .gesture-hint {
+        display: none;
+      }
+      .split-badges {
+        top: calc(max(14px, env(safe-area-inset-top)) + 48px);
+      }
+      .split-tag {
+        font-size: 0.66rem;
+        padding: 5px 9px;
+      }
+    }
+  </style>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "../otter-shrine-brushstrokes/vendor/three.module.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div class="hud-layer">
+    <header class="top-bar">
+      <nav class="nav-group" aria-label="Ottershrine navigation">
+        <a class="hud-pill" href="https://ottershrine.github.io/">← All Labs</a>
+        <a class="hud-pill" href="https://x.com/ottershrine" target="_blank" rel="noopener">
+          Built by <span class="accent">@ottershrine</span>
+        </a>
+        <a class="hud-pill credit-pill" href="https://x.com/MaximeHeckel/status/2128146667853787474" target="_blank" rel="noopener">
+          Inspired by <span class="cyan">@MaximeHeckel</span>
+        </a>
+      </nav>
+      <div class="hud-pill stat-pill" aria-live="polite">
+        <span class="dot amber" aria-hidden="true"></span>
+        <span><strong>25,920</strong> oil brushstrokes · WebGL2</span>
+      </div>
+    </header>
+
+    <div class="split-badges" id="split-badges" aria-hidden="true">
+      <span class="split-tag"><span class="dot coral"></span>Procedural Source</span>
+      <span class="split-tag"><span class="dot emerald"></span>25,920 Impasto Strokes</span>
+    </div>
+
+    <div class="gesture-hint" id="gesture-hint">Move cursor or drag to sweep gallery light across the oil brushstrokes</div>
+
+    <div class="dock-wrap">
+      <section class="dock" id="control-dock" aria-label="Monet Twilight Pond Controls">
+        <div class="dock-header-mobile">
+          <span class="dock-title-mobile"><span class="dot amber" aria-hidden="true"></span>25,920 oil brushstrokes</span>
+          <button type="button" class="mobile-toggle-btn" id="btn-mobile-toggle" aria-expanded="true" aria-controls="dock-body">Hide</button>
+        </div>
+
+        <div class="dock-body" id="dock-body">
+          <div class="actions-row">
+            <div class="chip-group">
+              <button type="button" class="chip" id="btn-play">Pause</button>
+              <button type="button" class="chip cyan-active" id="btn-sound" aria-pressed="false">Sound: Off</button>
+              <button type="button" class="chip cyan-active" id="btn-split" aria-pressed="false">50/50 Split</button>
+            </div>
+            <div class="chip-group" role="group" aria-label="Time of day presets">
+              <button type="button" class="chip active" id="btn-auto-dusk" data-mode="auto">Auto Cycle</button>
+              <button type="button" class="chip" data-dusk="0">Sunset</button>
+              <button type="button" class="chip" data-dusk="0.48">Dusk</button>
+              <button type="button" class="chip" data-dusk="1">Twilight</button>
+            </div>
+            <div class="chip-group">
+              <button type="button" class="chip" id="btn-reset">Reset</button>
+            </div>
+          </div>
+
+          <div class="sliders-grid">
+            <div class="slider-field">
+              <div class="slider-meta">
+                <label for="slider-dusk">Sunset → Twilight</label>
+                <output for="slider-dusk" id="out-dusk">Auto</output>
+              </div>
+              <input type="range" id="slider-dusk" min="0" max="100" step="1" value="35" aria-label="Sunset to starlit twilight lighting" aria-valuetext="35% dusk" />
+            </div>
+
+            <div class="slider-field">
+              <div class="slider-meta">
+                <label for="slider-relief">Impasto Relief</label>
+                <output for="slider-relief" id="out-relief">100%</output>
+              </div>
+              <input type="range" id="slider-relief" min="0" max="200" step="1" value="100" aria-label="Oil brushstroke impasto relief strength" aria-valuetext="100%" />
+            </div>
+
+            <div class="slider-field">
+              <div class="slider-meta">
+                <label for="slider-split">Raw → Painted Split</label>
+                <output for="slider-split" id="out-split">Painted</output>
+              </div>
+              <input type="range" id="slider-split" class="slider-cyan" min="0" max="100" step="1" value="0" aria-label="Procedural source to impasto brushstrokes split wipe" aria-valuetext="100% painted" />
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('hud') === '0') {
+      document.body.classList.add('hud-hidden');
+    }
+
+    const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const DURATION = 14.0;
+
+    const renderer = new THREE.WebGLRenderer({
+      antialias: false,
+      preserveDrawingBuffer: true,
+      powerPreference: 'high-performance',
+    });
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.NoToneMapping;
+    renderer.autoClear = false;
+    renderer.domElement.id = 'webgl-stage';
+    renderer.domElement.setAttribute('aria-label', 'Interactive Monet Twilight Pond WebGL2 impasto oil painting');
+    document.body.prepend(renderer.domElement);
+
+    const hasHalfFloat = renderer.capabilities.isWebGL2 && Boolean(
+      renderer.extensions.get('EXT_color_buffer_float') ||
+      renderer.extensions.get('EXT_color_buffer_half_float')
+    );
+    const rtType = hasHalfFloat ? THREE.HalfFloatType : THREE.UnsignedByteType;
+
+    // ------------------------------------------------------------------ Render Targets (Resized dynamically)
+    const sourceRT = new THREE.WebGLRenderTarget(640, 640, {
+      minFilter: THREE.LinearFilter,
+      magFilter: THREE.LinearFilter,
+      type: rtType,
+      depthBuffer: false,
+    });
+    const flowRT = new THREE.WebGLRenderTarget(256, 256, {
+      minFilter: THREE.LinearFilter,
+      magFilter: THREE.LinearFilter,
+      type: rtType,
+      depthBuffer: false,
+    });
+    const paintMRT = new THREE.WebGLRenderTarget(1024, 1024, {
+      count: 2,
+      minFilter: THREE.LinearFilter,
+      magFilter: THREE.LinearFilter,
+      type: rtType,
+      depthBuffer: false,
+    });
+    const litRT = new THREE.WebGLRenderTarget(1024, 1024, {
+      minFilter: THREE.LinearFilter,
+      magFilter: THREE.LinearFilter,
+      type: rtType,
+      depthBuffer: false,
+    });
+
+    const orthoCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+    const fullQuad = new THREE.PlaneGeometry(2, 2);
+
+    // ------------------------------------------------------------------ PASS 0: Living Monet x Ghibli Twilight Lotus & Lantern Pond
+    const sourceScene = new THREE.Scene();
+    const sourceMat = new THREE.ShaderMaterial({
+      uniforms: {
+        uPhi: { value: 0.0 },
+        uDusk: { value: 0.35 },
+        uAspect: { value: 1.0 },
+      },
+      vertexShader: `
+        varying vec2 vUv;
+        void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }
+      `,
+      fragmentShader: `
+        uniform float uPhi;
+        uniform float uDusk;
+        uniform float uAspect;
+        varying vec2 vUv;
+
+        const float PI = 3.14159265;
+        const float TAU = 6.28318530;
+
+        float hash21(vec2 p) {
+          p = fract(p * vec2(234.34, 435.345));
+          p += dot(p, p + 34.23);
+          return fract(p.x * p.y);
+        }
+
+        float noise(vec2 p) {
+          vec2 i = floor(p);
+          vec2 f = fract(p);
+          vec2 u = f * f * (3.0 - 2.0 * f);
+          return mix(
+            mix(hash21(i), hash21(i + vec2(1.0, 0.0)), u.x),
+            mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), u.x),
+            u.y
+          );
+        }
+
+        float fbm(vec2 p) {
+          float v = 0.0;
+          float a = 0.5;
+          mat2 m = mat2(0.8, 0.6, -0.6, 0.8);
+          for (int i = 0; i < 5; i++) {
+            v += a * noise(p);
+            p = m * p * 2.03 + vec2(11.3, 7.1);
+            a *= 0.5;
+          }
+          return v;
+        }
+
+        float periodicCloud(vec2 p, float phi) {
+          vec2 off1 = vec2(cos(phi) * 0.22, sin(phi) * 0.08);
+          vec2 off2 = vec2(sin(phi) * 0.18, -cos(phi) * 0.06);
+          return 0.55 * fbm(p + off1) + 0.45 * fbm(p * 1.45 + off2 + vec2(4.2, 2.7));
+        }
+
+        vec3 evalSkyAndHorizon(vec2 uv, float phi, float dusk, float asp) {
+          float hY = clamp((uv.y - 0.46) / 0.54, 0.0, 1.0);
+
+          vec3 sunHoriz  = vec3(1.00, 0.75, 0.50);
+          vec3 sunMid    = vec3(0.92, 0.56, 0.58);
+          vec3 sunLav    = vec3(0.55, 0.48, 0.72);
+          vec3 sunZenith = vec3(0.18, 0.30, 0.56);
+
+          vec3 skySunset = mix(sunHoriz, sunMid, smoothstep(0.0, 0.28, hY));
+          skySunset = mix(skySunset, sunLav, smoothstep(0.24, 0.62, hY));
+          skySunset = mix(skySunset, sunZenith, smoothstep(0.56, 1.0, hY));
+
+          vec3 twHoriz  = vec3(0.68, 0.38, 0.36);
+          vec3 twMid    = vec3(0.26, 0.22, 0.44);
+          vec3 twZenith = vec3(0.06, 0.10, 0.26);
+
+          vec3 skyTw = mix(twHoriz, twMid, smoothstep(0.0, 0.34, hY));
+          skyTw = mix(skyTw, twZenith, smoothstep(0.28, 0.92, hY));
+
+          vec3 sky = mix(skySunset, skyTw, dusk);
+
+          vec2 sunPos = vec2(0.50, 0.50);
+          float sunDist = length((uv - sunPos) * vec2(asp * 0.92, 1.35));
+          vec3 sunHaloCol = mix(vec3(1.05, 0.82, 0.52), vec3(0.85, 0.44, 0.32), dusk);
+          sky += sunHaloCol * exp(-sunDist * 3.8) * mix(0.46, 0.22, dusk);
+
+          float cVal = periodicCloud(vec2(uv.x * 3.1 * max(asp, 0.85), hY * 4.4), phi);
+          float cMask = smoothstep(0.42, 0.74, cVal) * smoothstep(0.04, 0.28, hY) * smoothstep(1.0, 0.70, hY);
+          vec3 cSunLit = mix(vec3(1.00, 0.83, 0.68), vec3(0.76, 0.46, 0.54), dusk);
+          vec3 cShadow = mix(vec3(0.46, 0.40, 0.62), vec3(0.14, 0.16, 0.34), dusk);
+          float cRim = smoothstep(0.35, 0.72, periodicCloud(vec2(uv.x * 3.1 * max(asp, 0.85), hY * 4.4 - 0.12), phi));
+          vec3 cloudCol = mix(cShadow, cSunLit, cRim);
+          sky = mix(sky, cloudCol, cMask * 0.78);
+
+          if (dusk > 0.12 && uv.y > 0.58) {
+            vec2 sGrid = uv * vec2(26.0 * max(asp, 0.85), 32.0);
+            vec2 sId = floor(sGrid);
+            vec2 sF = fract(sGrid) - 0.5;
+            float rnd = hash21(sId);
+            if (rnd > 0.88) {
+              vec2 jit = (vec2(hash21(sId + 3.1), hash21(sId + 7.7)) - 0.5) * 0.55;
+              float dStar = length(sF - jit);
+              float twinkle = 0.65 + 0.35 * sin(phi * 2.0 + rnd * 40.0);
+              float star = exp(-dStar * 18.0) * smoothstep(0.12, 0.85, dusk) * smoothstep(0.58, 0.84, uv.y) * twinkle;
+              sky += vec3(1.05, 0.96, 0.82) * star * 0.95;
+            }
+          }
+
+          float hill1 = 0.505 + 0.065 * sin(uv.x * 4.2 + 0.4) + 0.032 * fbm(vec2(uv.x * 5.0, 2.0));
+          float hill2 = 0.482 + 0.042 * sin(uv.x * 6.5 + 2.3) + 0.020 * fbm(vec2(uv.x * 8.0, 5.0));
+          vec3 h1Col = mix(vec3(0.42, 0.36, 0.56), vec3(0.14, 0.16, 0.32), dusk);
+          vec3 h2Col = mix(vec3(0.24, 0.25, 0.40), vec3(0.08, 0.11, 0.22), dusk);
+          sky = mix(sky, h1Col, smoothstep(hill1 + 0.014, hill1 - 0.010, uv.y));
+          sky = mix(sky, h2Col, smoothstep(hill2 + 0.010, hill2 - 0.008, uv.y));
+
+          // Graceful arched wooden moon-bridge (aspect-balanced width)
+          float bxScale = clamp(asp / 0.85, 0.85, 1.55);
+          vec2 bUv = vec2((uv.x - 0.45) * bxScale, uv.y - 0.476);
+          float archTop = 0.052 * cos(clamp(bUv.x / 0.20, -1.0, 1.0) * PI * 0.5);
+          float archBot = 0.032 * cos(clamp(bUv.x / 0.165, -1.0, 1.0) * PI * 0.5);
+          float inBridgeX = smoothstep(0.21, 0.18, abs(bUv.x));
+          float bridgeDeck = inBridgeX * smoothstep(archTop + 0.005, archTop - 0.003, bUv.y) * smoothstep(archBot - 0.004, archBot + 0.004, bUv.y);
+          float railTop = archTop + 0.019;
+          float bridgeRail = inBridgeX * smoothstep(0.0045, 0.0012, abs(bUv.y - railTop));
+          float postMask = inBridgeX * smoothstep(0.005, 0.0015, abs(fract(bUv.x * 20.0 + 0.5) - 0.5) / 20.0)
+            * step(archTop - 0.002, bUv.y) * step(bUv.y, railTop + 0.002);
+          float bridge = clamp(bridgeDeck + bridgeRail * 0.9 + postMask * 0.9, 0.0, 1.0);
+          vec3 bridgeCol = mix(vec3(0.14, 0.11, 0.19), vec3(0.05, 0.06, 0.13), dusk);
+          sky = mix(sky, bridgeCol, bridge);
+
+          float bankH = 0.476 + 0.018 * exp(-pow((uv.x - 0.65) * 6.0, 2.0)) + 0.014 * exp(-pow((uv.x - 0.24) * 5.0, 2.0));
+          vec3 bankCol = mix(vec3(0.13, 0.24, 0.20), vec3(0.06, 0.13, 0.16), dusk);
+          sky = mix(sky, bankCol, smoothstep(bankH + 0.006, bankH - 0.005, uv.y) * step(0.46, uv.y));
+
+          // Glowing Stone Shrine Lantern on right islet
+          vec2 lantPos = vec2(0.60, 0.502);
+          vec2 lRel = vec2((uv.x - lantPos.x) * asp, uv.y - lantPos.y);
+          float dLant = length(lRel);
+          float lRoof = smoothstep(0.016, 0.010, abs(lRel.x)) * smoothstep(0.008, 0.003, abs(lRel.y - 0.015));
+          float lPost = smoothstep(0.006, 0.0035, abs(lRel.x)) * step(-0.025, lRel.y) * step(lRel.y, -0.008);
+          sky = mix(sky, vec3(0.10, 0.09, 0.14), clamp(lRoof + lPost, 0.0, 1.0));
+          float lantCore = exp(-dLant * 72.0);
+          float lantHalo = exp(-dLant * 14.0);
+          sky += vec3(1.24, 0.94, 0.46) * lantCore * mix(0.88, 1.12, dusk);
+          sky += vec3(0.96, 0.62, 0.26) * lantHalo * mix(0.24, 0.42, dusk);
+
+          // 6 Delicate Floating Paper Sky-Lanterns
+          for (int i = 0; i < 6; i++) {
+            float fi = float(i);
+            float baseX = 0.18 + fi * 0.13 + 0.03 * sin(fi * 2.7);
+            float baseY = 0.58 + mod(fi * 0.11, 0.26);
+            vec2 lp = vec2(
+              baseX + 0.038 * sin(phi + fi * 1.15),
+              baseY + 0.028 * cos(phi + fi * 1.7)
+            );
+            vec2 d = (uv - lp) * vec2(asp, 1.0);
+            float r = length(d * vec2(1.25, 0.92));
+            float sz = 0.0098 + 0.003 * sin(fi * 3.1);
+            float body = smoothstep(sz, sz * 0.35, r);
+            float glow = exp(-r * 36.0);
+            float pulse = 0.90 + 0.10 * sin(phi * 2.0 + fi * 2.1);
+            vec3 lCol = mix(vec3(1.16, 0.72, 0.30), vec3(1.24, 0.90, 0.46), smoothstep(sz, 0.0, r));
+            sky = mix(sky, lCol * pulse, body * 0.94);
+            sky += vec3(0.96, 0.56, 0.22) * glow * mix(0.16, 0.30, dusk) * pulse;
+          }
+
+          return sky;
+        }
+
+        void addKoi(inout vec3 col, vec2 uv, float phi, float phase, vec2 center, vec2 radii, vec3 koiCol1, vec3 koiCol2, float asp) {
+          float a = phi + phase;
+          vec2 pos = center + vec2(radii.x * sin(a), radii.y * sin(2.0 * a));
+          vec2 vel = normalize(vec2(radii.x * cos(a) * asp, 2.0 * radii.y * cos(2.0 * a)) + vec2(1e-4));
+          vec2 perp = vec2(-vel.y, vel.x);
+
+          vec2 rel = (uv - pos) * vec2(asp, 1.0);
+          float along = dot(rel, vel);
+          float across = dot(rel, perp);
+          across += sin(along * 46.0 - phi * 6.0 + phase) * 0.0045 * smoothstep(0.02, -0.055, along);
+
+          float halfW = 0.0135 * smoothstep(-0.055, 0.018, along) * smoothstep(0.036, 0.008, along);
+          float tailFin = 0.012 * smoothstep(-0.042, -0.068, along) * smoothstep(-0.078, -0.056, along);
+          float body = smoothstep(halfW + 0.003, halfW - 0.002, abs(across)) * step(-0.058, along) * step(along, 0.036);
+          float tail = smoothstep(tailFin + 0.003, tailFin - 0.002, abs(across)) * step(-0.076, along) * step(along, -0.045);
+          float koiMask = clamp(body + tail * 0.85, 0.0, 1.0);
+
+          if (koiMask > 0.01) {
+            float spot = smoothstep(0.45, 0.68, fbm(vec2(along * 35.0, across * 35.0) + phase));
+            vec3 kCol = mix(koiCol1, koiCol2, spot);
+            col = mix(col, kCol, koiMask * 0.82);
+          }
+          float wake = exp(-length(vec2((along + 0.05) * 14.0, across * 55.0))) * 0.22;
+          col += vec3(0.45, 0.78, 0.76) * wake;
+        }
+
+        void addLilyCluster(inout vec3 col, vec2 uv, vec2 c, float r, float angle, bool hasLotus, float dusk, float asp) {
+          vec2 d = (uv - c) * vec2(asp, 1.62);
+          float dist = length(d);
+          float ang = atan(d.y, d.x) - angle;
+          float notch = smoothstep(0.18, 0.32, abs(atan(sin(ang), cos(ang))));
+          float pad = smoothstep(r + 0.004, r - 0.004, dist) * notch;
+          if (pad > 0.01) {
+            float vein = 0.86 + 0.14 * sin(ang * 9.0);
+            vec3 padDark = mix(vec3(0.10, 0.30, 0.22), vec3(0.05, 0.16, 0.18), dusk);
+            vec3 padLit  = mix(vec3(0.24, 0.48, 0.28), vec3(0.12, 0.28, 0.26), dusk);
+            vec3 pCol = mix(padDark, padLit, smoothstep(-r, r, d.y + d.x * 0.5)) * vein;
+            col = mix(col, pCol, pad * 0.94);
+          }
+          if (hasLotus) {
+            vec2 ld = (uv - (c + vec2(0.0, 0.008))) * vec2(asp, 1.15);
+            float lr = length(ld);
+            float la = atan(ld.y, ld.x);
+            float petalShape = 0.019 + 0.006 * abs(cos(la * 3.5));
+            float lotus = smoothstep(petalShape + 0.003, petalShape - 0.003, lr);
+            if (lotus > 0.01) {
+              vec3 blush = mix(vec3(1.00, 0.84, 0.86), vec3(0.96, 0.72, 0.78), dusk);
+              vec3 core  = vec3(1.18, 0.96, 0.56);
+              vec3 lCol = mix(blush, core, smoothstep(0.012, 0.0, lr));
+              col = mix(col, lCol, lotus);
+            }
+          }
+        }
+
+        void addWillowCanopy(inout vec3 col, vec2 uv, float phi, float dusk) {
+          float breeze = sin(phi) * 0.022;
+          float archL = smoothstep(0.44, 0.02, uv.x + (1.0 - uv.y) * 0.52);
+          float archR = smoothstep(0.56, 0.98, uv.x - (1.0 - uv.y) * 0.50);
+          float canopyZone = clamp(archL + archR, 0.0, 1.0) * smoothstep(0.54, 0.88, uv.y);
+
+          float strand = sin((uv.x + breeze * (1.0 - uv.y) * 2.2) * 78.0 + fbm(uv * 8.0) * 3.5);
+          float leafCluster = fbm(vec2((uv.x + breeze) * 9.0, uv.y * 5.0));
+          float mask = smoothstep(0.32, 0.66, canopyZone * (0.68 + 0.48 * leafCluster + 0.18 * strand));
+
+          if (mask > 0.01) {
+            vec3 darkLeaf = mix(vec3(0.10, 0.22, 0.18), vec3(0.05, 0.10, 0.18), dusk);
+            vec3 midLeaf  = mix(vec3(0.24, 0.42, 0.26), vec3(0.11, 0.22, 0.26), dusk);
+            vec3 warmRim  = mix(vec3(0.88, 0.68, 0.52), vec3(0.54, 0.36, 0.44), dusk);
+            vec3 lCol = mix(darkLeaf, midLeaf, smoothstep(0.30, 0.72, leafCluster));
+            float innerEdge = smoothstep(0.62, 0.36, canopyZone) * smoothstep(0.4, 0.75, leafCluster);
+            lCol = mix(lCol, warmRim, innerEdge * 0.55);
+
+            float blos = smoothstep(0.64, 0.82, fbm(vec2((uv.x + breeze) * 14.0 + 3.0, uv.y * 12.0)));
+            vec3 blosCol = mix(vec3(1.00, 0.78, 0.80), vec3(0.76, 0.52, 0.68), dusk);
+            lCol = mix(lCol, blosCol, blos * 0.65);
+
+            col = mix(col, lCol, mask * 0.94);
+          }
+        }
+
+        void main() {
+          vec2 uv = vUv;
+          float horizon = 0.474;
+          float asp = uAspect;
+
+          vec3 col;
+          if (uv.y >= horizon) {
+            col = evalSkyAndHorizon(uv, uPhi, uDusk, asp);
+          } else {
+            float depth = clamp((horizon - uv.y) / horizon, 0.0, 1.0);
+            float ripFreq = mix(42.0, 16.0, depth);
+            float ripX = (sin(uv.y * ripFreq - uPhi * 2.0 + sin(uv.x * 12.0) * 1.4) * 0.016
+              + sin(uv.y * ripFreq * 1.9 + uPhi * 3.0) * 0.008) * (0.35 + 0.65 * depth);
+            float ripY = cos(uv.y * ripFreq * 0.85 - uPhi * 2.0 + uv.x * 8.0) * 0.014 * depth;
+
+            vec2 reflUv = vec2(clamp(uv.x + ripX, 0.01, 0.99), clamp(horizon + (horizon - uv.y) * 0.92 + ripY, horizon + 0.004, 0.99));
+            vec3 refl = evalSkyAndHorizon(reflUv, uPhi, uDusk, asp);
+
+            vec3 pondTint = mix(vec3(0.14, 0.34, 0.42), vec3(0.06, 0.14, 0.26), uDusk);
+            col = mix(refl * 0.88, pondTint, 0.26 + 0.34 * depth);
+
+            float xDist = abs(uv.x - (0.60 + ripX * 1.8)) * clamp(asp / 0.9, 0.85, 1.5);
+            float shimmerBand = exp(-xDist * mix(22.0, 9.5, depth));
+            float glintWave = smoothstep(0.28, 0.86, 0.5 + 0.5 * sin(uv.y * 58.0 - uPhi * 3.0 + fbm(vec2(uv.x * 10.0, uv.y * 22.0)) * 4.5));
+            vec3 goldRefl = mix(vec3(1.22, 0.86, 0.40), vec3(1.32, 0.88, 0.38), uDusk);
+            col += goldRefl * shimmerBand * (0.28 + 0.72 * glintWave) * (1.0 - 0.42 * depth) * mix(0.65, 0.95, uDusk);
+
+            addKoi(col, uv, uPhi, 0.0, vec2(0.36, 0.24), vec2(0.13, 0.075), vec3(0.98, 0.40, 0.24), vec3(1.04, 0.94, 0.80), asp);
+            addKoi(col, uv, uPhi, PI * 0.85, vec2(0.62, 0.19), vec2(0.11, 0.065), vec3(1.02, 0.74, 0.28), vec3(1.04, 0.95, 0.86), asp);
+
+            addLilyCluster(col, uv, vec2(0.16, 0.14), 0.072, 0.5, true,  uDusk, asp);
+            addLilyCluster(col, uv, vec2(0.25, 0.10), 0.058, 2.2, false, uDusk, asp);
+            addLilyCluster(col, uv, vec2(0.10, 0.22), 0.050, 1.3, false, uDusk, asp);
+            addLilyCluster(col, uv, vec2(0.22, 0.19), 0.046, 4.1, true,  uDusk, asp);
+
+            addLilyCluster(col, uv, vec2(0.84, 0.13), 0.074, 3.6, true,  uDusk, asp);
+            addLilyCluster(col, uv, vec2(0.75, 0.09), 0.056, 1.1, false, uDusk, asp);
+            addLilyCluster(col, uv, vec2(0.90, 0.22), 0.052, 5.2, true,  uDusk, asp);
+            addLilyCluster(col, uv, vec2(0.78, 0.19), 0.044, 2.8, false, uDusk, asp);
+          }
+
+          float mist = exp(-abs(uv.y - horizon) * 26.0);
+          vec3 mistCol = mix(vec3(0.98, 0.76, 0.62), vec3(0.42, 0.32, 0.50), uDusk);
+          col = mix(col, mistCol, mist * 0.34);
+
+          addWillowCanopy(col, uv, uPhi, uDusk);
+
+          for (int i = 0; i < 18; i++) {
+            float fi = float(i);
+            vec2 fp = vec2(
+              fract(0.09 + fi * 0.173) * 0.84 + 0.08 + 0.04 * sin(uPhi + fi * 1.9),
+              0.14 + fract(fi * 0.291) * 0.60 + 0.03 * cos(uPhi * 2.0 + fi * 1.3)
+            );
+            float df = length((uv - fp) * vec2(asp, 1.0));
+            float blink = (0.45 + 0.55 * sin(uPhi * 2.0 + fi * 2.7)) * smoothstep(0.12, 0.78, uDusk);
+            col += vec3(1.22, 0.94, 0.40) * exp(-df * 105.0) * blink * 0.85;
+          }
+
+          gl_FragColor = vec4(col, 1.0);
+        }
+      `,
+    });
+    sourceScene.add(new THREE.Mesh(fullQuad, sourceMat));
+
+    // ------------------------------------------------------------------ PASS 1: Structure Tensor + Artistic Regional Flow Field
+    const flowScene = new THREE.Scene();
+    const flowMat = new THREE.ShaderMaterial({
+      uniforms: {
+        uSourceTex: { value: sourceRT.texture },
+        uTexel: { value: new THREE.Vector2(1 / 640, 1 / 640) },
+      },
+      vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
+      fragmentShader: `
+        uniform sampler2D uSourceTex;
+        uniform vec2 uTexel;
+        varying vec2 vUv;
+
+        float luma(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
+
+        vec2 gradAt(vec2 uv) {
+          vec2 t = uTexel * 2.2;
+          float tl = luma(texture2D(uSourceTex, uv + vec2(-t.x,  t.y)).rgb);
+          float tc = luma(texture2D(uSourceTex, uv + vec2( 0.0,  t.y)).rgb);
+          float tr = luma(texture2D(uSourceTex, uv + vec2( t.x,  t.y)).rgb);
+          float ml = luma(texture2D(uSourceTex, uv + vec2(-t.x,  0.0)).rgb);
+          float mr = luma(texture2D(uSourceTex, uv + vec2( t.x,  0.0)).rgb);
+          float bl = luma(texture2D(uSourceTex, uv + vec2(-t.x, -t.y)).rgb);
+          float bc = luma(texture2D(uSourceTex, uv + vec2( 0.0, -t.y)).rgb);
+          float br = luma(texture2D(uSourceTex, uv + vec2( t.x, -t.y)).rgb);
+          return vec2((tr + 2.0 * mr + br) - (tl + 2.0 * ml + bl), (tl + 2.0 * tc + tr) - (bl + 2.0 * bc + br));
+        }
+
+        void main() {
+          float jxx = 0.0, jyy = 0.0, jxy = 0.0;
+          for (int dy = -1; dy <= 1; dy++) {
+            for (int dx = -1; dx <= 1; dx++) {
+              float w = (dx == 0 && dy == 0) ? 2.0 : 1.0;
+              vec2 g = gradAt(vUv + vec2(float(dx), float(dy)) * uTexel * 3.0);
+              jxx += w * g.x * g.x;
+              jyy += w * g.y * g.y;
+              jxy += w * g.x * g.y;
+            }
+          }
+          jxx /= 10.0; jyy /= 10.0; jxy /= 10.0;
+
+          float trace = jxx + jyy;
+          float disc = sqrt(max(0.0, (jxx - jyy) * (jxx - jyy) + 4.0 * jxy * jxy));
+          float l1 = 0.5 * (trace + disc);
+          float l2 = 0.5 * (trace - disc);
+          vec2 gradDir = vec2(l1 - jyy, jxy);
+          float gLen = length(gradDir);
+          vec2 tangent = gLen > 1e-5 ? vec2(-gradDir.y, gradDir.x) / gLen : vec2(1.0, 0.0);
+
+          vec2 waterFlow = vec2(1.0, 0.05 * sin(vUv.x * 6.0));
+          float skyAng = 0.22 + 0.18 * sin(vUv.x * 3.2 + vUv.y * 2.5);
+          vec2 skyFlow = vec2(cos(skyAng), sin(skyAng));
+          float willowZone = clamp(smoothstep(0.42, 0.04, vUv.x + (1.0 - vUv.y) * 0.5) + smoothstep(0.58, 0.96, vUv.x - (1.0 - vUv.y) * 0.5), 0.0, 1.0)
+            * smoothstep(0.58, 0.85, vUv.y);
+          vec2 willowFlow = normalize(vec2((vUv.x < 0.5 ? 0.25 : -0.25), -0.96));
+
+          vec2 baseFlow = mix(waterFlow, mix(skyFlow, willowFlow, willowZone), smoothstep(0.44, 0.51, vUv.y));
+
+          float mag = clamp(sqrt(l1) * 3.4, 0.0, 1.0);
+          float coh = (l1 + l2 > 1e-5) ? (l1 - l2) / (l1 + l2) : 0.0;
+          float strength = clamp(mag * (0.45 + 0.55 * coh), 0.0, 1.0);
+
+          float followAmt = mix(smoothstep(0.08, 0.45, strength) * 0.55, smoothstep(0.05, 0.32, strength), smoothstep(0.44, 0.52, vUv.y));
+          vec2 dir = normalize(mix(baseFlow, tangent, followAmt));
+          float lum = luma(texture2D(uSourceTex, vUv).rgb);
+
+          gl_FragColor = vec4(dir * 0.5 + 0.5, strength, lum);
+        }
+      `,
+    });
+    flowScene.add(new THREE.Mesh(fullQuad, flowMat));
+
+    // ------------------------------------------------------------------ PASS 2: 25,920 Wet-on-Wet Continuous-Relief Oil Brushstrokes (GLSL3 MRT)
+    function makeRng(seed = 20261209) {
+      let s = seed >>> 0;
+      return () => {
+        s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
+        return s / 4294967296;
+      };
+    }
+    const rng = makeRng(20261209);
+
+    const LAYER_SPECS = [
+      { cols: 60,  rows: 70,  layer: 0, aspLo: 2.40, aspHi: 3.30 }, // 4,200 wide velvety flat-brush underpainting
+      { cols: 90,  rows: 108, layer: 1, aspLo: 1.40, aspHi: 2.05 }, // 9,720 lush filbert Impressionist strokes
+      { cols: 100, rows: 120, layer: 2, aspLo: 1.25, aspHi: 1.72 }, // 12,000 adaptive impasto highlights & detail
+    ];
+    const TOTAL_STROKES = 4200 + 9720 + 12000;
+
+    const aCell = new Float32Array(TOTAL_STROKES * 4);
+    const aRand = new Float32Array(TOTAL_STROKES * 4);
+
+    let offset = 0;
+    for (const spec of LAYER_SPECS) {
+      const count = spec.cols * spec.rows;
+      const items = new Array(count);
+      let idx = 0;
+      for (let r = 0; r < spec.rows; r++) {
+        for (let c = 0; c < spec.cols; c++) {
+          const u = (c + 0.12 + rng() * 0.76) / spec.cols;
+          const v = (r + 0.12 + rng() * 0.76) / spec.rows;
+          const asp = spec.aspLo + rng() * (spec.aspHi - spec.aspLo);
+          const seed = rng();
+          const szJit = 0.80 + rng() * 0.44;
+          const angJit = (rng() - 0.5) * (spec.layer === 0 ? 0.18 : spec.layer === 1 ? 0.28 : 0.20);
+          const curve = (rng() - 0.5) * (spec.layer === 0 ? 0.32 : spec.layer === 1 ? 0.20 : 0.10);
+          items[idx++] = [u, v, spec.layer, asp, seed, szJit, angJit, curve];
+        }
+      }
+      for (let i = count - 1; i > 0; i--) {
+        const j = Math.floor(rng() * (i + 1));
+        const tmp = items[i]; items[i] = items[j]; items[j] = tmp;
+      }
+      for (let i = 0; i < count; i++) {
+        const it = items[i];
+        const k = (offset + i) * 4;
+        aCell[k + 0] = it[0]; aCell[k + 1] = it[1]; aCell[k + 2] = it[2]; aCell[k + 3] = it[3];
+        aRand[k + 0] = it[4]; aRand[k + 1] = it[5]; aRand[k + 2] = it[6]; aRand[k + 3] = it[7];
+      }
+      offset += count;
+    }
+
+    const basePlane = new THREE.PlaneGeometry(1, 1);
+    const strokeGeo = new THREE.InstancedBufferGeometry();
+    strokeGeo.index = basePlane.index;
+    strokeGeo.attributes.position = basePlane.attributes.position;
+    strokeGeo.attributes.uv = basePlane.attributes.uv;
+    strokeGeo.setAttribute('aCell', new THREE.InstancedBufferAttribute(aCell, 4));
+    strokeGeo.setAttribute('aRand', new THREE.InstancedBufferAttribute(aRand, 4));
+    strokeGeo.instanceCount = TOTAL_STROKES;
+
+    const paintScene = new THREE.Scene();
+    const paintMat = new THREE.ShaderMaterial({
+      glslVersion: THREE.GLSL3,
+      transparent: true,
+      depthTest: false,
+      depthWrite: false,
+      blending: THREE.NormalBlending,
+      uniforms: {
+        uSourceTex: { value: sourceRT.texture },
+        uFlowTex: { value: flowRT.texture },
+        uAspect: { value: 1.0 },
+        uPhi: { value: 0.0 },
+      },
+      vertexShader: `
+        in vec4 aCell;
+        in vec4 aRand;
+
+        uniform sampler2D uSourceTex;
+        uniform sampler2D uFlowTex;
+        uniform float uAspect;
+        uniform float uPhi;
+
+        out vec2 vUv;
+        out vec3 vColor;
+        out vec2 vTangent;
+        out vec4 vMeta;
+
+        void main() {
+          vec2 cellUv = aCell.xy;
+          float layer = aCell.z;
+          float aspect = aCell.w;
+
+          vec3 src = texture(uSourceTex, cellUv).rgb;
+          vec4 flow = texture(uFlowTex, cellUv);
+          vec2 tang = normalize(flow.rg * 2.0 - 1.0 + vec2(1e-4, 0.0));
+          float edgeCoh = flow.b;
+          float lum = flow.a;
+
+          float baseAng = atan(tang.y, tang.x);
+          float breathAng = sin(uPhi + aRand.x * 6.2831853) * 0.035;
+          float ang = baseAng + aRand.z + breathAng;
+
+          // Scale stroke width gently with viewport aspect so coverage stays lush on wide screens
+          float covScale = clamp(sqrt(max(uAspect, 0.72) / 0.85), 0.92, 1.38);
+          float baseW = ((layer < 0.5) ? 0.125 : (layer < 1.5 ? 0.058 : 0.030)) * covScale;
+          float w = baseW * aRand.y;
+
+          float isWater = 1.0 - smoothstep(0.45, 0.50, cellUv.y);
+          float effAspect = aspect * mix(1.0, 1.35, isWater * (layer < 1.5 ? 1.0 : 0.4));
+
+          if (layer > 1.5) {
+            float keep = smoothstep(0.06, 0.28, edgeCoh) + smoothstep(0.56, 0.92, lum) * 0.95;
+            w *= step(aRand.x, clamp(0.14 + keep * 0.92, 0.0, 1.0)) * mix(1.12, 0.82, edgeCoh);
+          }
+
+          float h = w / effAspect;
+          vec2 local = vec2(position.x * w, position.y * h);
+          float c = cos(ang), s = sin(ang);
+          vec2 rot = vec2(local.x * c - local.y * s, local.x * s + local.y * c);
+
+          vec2 ndcCenter = cellUv * 2.0 - 1.0;
+          vec2 ndcPos = ndcCenter + vec2(rot.x / uAspect, rot.y) * 2.0;
+
+          float vShift = (aRand.y - 1.02) * 0.11;
+          float hShift = (aRand.x - 0.5) * 0.07;
+          vec3 col = src * (1.0 + vShift) + vec3(hShift * 0.5, hShift * 0.2, -hShift * 0.45);
+          col = max(col, vec3(0.0));
+
+          vUv = uv;
+          vColor = col;
+          vTangent = vec2(c, s);
+          vMeta = vec4(layer, aRand.x, aRand.w, lum);
+          gl_Position = vec4(ndcPos, 0.0, 1.0);
+        }
+      `,
+      fragmentShader: `
+        in vec2 vUv;
+        in vec3 vColor;
+        in vec2 vTangent;
+        in vec4 vMeta;
+
+        layout(location = 0) out vec4 outColor;
+        layout(location = 1) out vec4 outRelief;
+
+        float hash11(float p) {
+          p = fract(p * 0.1031);
+          p *= p + 33.33;
+          p *= p + p;
+          return fract(p);
+        }
+
+        void main() {
+          float layer = vMeta.x;
+          float seed  = vMeta.y;
+          float curve = vMeta.z;
+          float lum   = vMeta.w;
+
+          vec2 q = vUv * 2.0 - 1.0;
+          q.y += curve * (q.x * q.x - 0.28);
+
+          float vTrack = (q.y * 0.5 + 0.5) * (layer < 0.5 ? 24.0 : 17.0) + seed * 37.0;
+          float bristle = 0.5
+            + 0.29 * sin(vTrack * 3.14159)
+            + 0.14 * sin(vTrack * 6.73 + seed * 17.0)
+            + 0.07 * sin(vTrack * 11.4 - seed * 9.0);
+
+          float tipFeather = (hash11(floor(vTrack * 1.5) + seed * 89.0) - 0.5) * 0.26;
+          vec2 qs = vec2(q.x / (0.94 + tipFeather * smoothstep(0.35, 1.0, abs(q.x))), q.y / 0.88);
+          float r = pow(pow(abs(qs.x), 2.5) + pow(abs(qs.y), 2.5), 1.0 / 2.5);
+
+          float edgeSoft = (layer < 0.5) ? 0.24 : 0.18;
+          float mask = 1.0 - smoothstep(1.0 - edgeSoft, 1.04, r);
+          float tailFade = 1.0 - smoothstep(0.58, 1.0, q.x) * (1.0 - bristle) * 0.52;
+          float alpha = mask * tailFade;
+          if (alpha < 0.035) discard;
+
+          float feather = smoothstep(0.0, 0.58, alpha);
+          float impastoH = 0.5
+            + (bristle - 0.5) * 0.44 * feather
+            + smoothstep(0.60, 0.98, lum) * 0.14 * smoothstep(0.0, 0.65, alpha);
+
+          vec3 col = vColor * (0.97 + 0.06 * bristle);
+          float outA = clamp(alpha * (layer < 0.5 ? 0.96 : 0.90), 0.0, 1.0);
+
+          outColor = vec4(col, outA);
+          outRelief = vec4(impastoH, vTangent * 0.5 + 0.5, outA);
+        }
+      `,
+    });
+    const paintMesh = new THREE.Mesh(strokeGeo, paintMat);
+    paintMesh.frustumCulled = false;
+    paintScene.add(paintMesh);
+
+    // ------------------------------------------------------------------ PASS 3: Silky Gallery Raking Light, Anisotropic Sheen, HDR Halation & Split Wipe
+    const litScene = new THREE.Scene();
+    const litMat = new THREE.ShaderMaterial({
+      uniforms: {
+        uSourceTex: { value: sourceRT.texture },
+        uPaintCol: { value: paintMRT.textures[0] },
+        uPaintRel: { value: paintMRT.textures[1] },
+        uLightUv: { value: new THREE.Vector2(0.5, 0.52) },
+        uDusk: { value: 0.35 },
+        uReliefScale: { value: 1.0 },
+        uSplitX: { value: 0.0 },
+        uResolution: { value: new THREE.Vector2(1024, 1024) },
+      },
+      vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
+      fragmentShader: `
+        uniform sampler2D uSourceTex;
+        uniform sampler2D uPaintCol;
+        uniform sampler2D uPaintRel;
+        uniform vec2 uLightUv;
+        uniform float uDusk;
+        uniform float uReliefScale;
+        uniform float uSplitX;
+        uniform vec2 uResolution;
+        varying vec2 vUv;
+
+        float linenWeave(vec2 uv) {
+          vec2 px = uv * uResolution;
+          return ((sin(px.x * 1.45) * 0.5 + 0.5) * 0.5 + (sin(px.y * 1.45) * 0.5 + 0.5) * 0.5) * 0.018;
+        }
+
+        float sampleH(vec2 uv) {
+          vec4 rel = texture2D(uPaintRel, uv);
+          float h = mix(0.5, rel.r, clamp(rel.a, 0.0, 1.0));
+          return h + linenWeave(uv);
+        }
+
+        vec3 sampleDreamBloom(sampler2D tex, vec2 uv) {
+          vec3 acc = vec3(0.0);
+          float wSum = 0.0;
+          vec2 px = 1.0 / max(uResolution, vec2(1.0));
+          for (int ring = 1; ring <= 3; ring++) {
+            float rad = float(ring) * 11.0;
+            float w = exp(-float(ring * ring) * 0.22);
+            for (int k = 0; k < 12; k++) {
+              float a = (float(k) + float(ring) * 0.5) * 0.5235988;
+              vec3 c = texture2D(tex, uv + vec2(cos(a), sin(a)) * rad * px).rgb;
+              float lum = dot(c, vec3(0.2126, 0.7152, 0.0722));
+              acc += c * smoothstep(0.86, 1.32, lum) * w;
+              wSum += w;
+            }
+          }
+          return acc / max(wSum, 0.001);
+        }
+
+        void main() {
+          vec4 pCol = texture2D(uPaintCol, vUv);
+          vec4 pRel = texture2D(uPaintRel, vUv);
+          vec3 gesso = mix(vec3(0.94, 0.90, 0.85), vec3(0.12, 0.14, 0.24), uDusk);
+          vec3 baseCol = mix(gesso, pCol.rgb, clamp(pCol.a, 0.0, 1.0));
+
+          vec2 texel = 1.45 / max(uResolution, vec2(1.0));
+          float tl = sampleH(vUv + vec2(-texel.x,  texel.y));
+          float tc = sampleH(vUv + vec2( 0.0,      texel.y));
+          float tr = sampleH(vUv + vec2( texel.x,  texel.y));
+          float ml = sampleH(vUv + vec2(-texel.x,  0.0));
+          float mr = sampleH(vUv + vec2( texel.x,  0.0));
+          float bl = sampleH(vUv + vec2(-texel.x, -texel.y));
+          float bc = sampleH(vUv + vec2( 0.0,     -texel.y));
+          float br = sampleH(vUv + vec2( texel.x, -texel.y));
+
+          float dhdx = (tr + 2.0 * mr + br) - (tl + 2.0 * ml + bl);
+          float dhdy = (tl + 2.0 * tc + tr) - (bl + 2.0 * bc + br);
+          float rScale = 2.05 * uReliefScale;
+          vec3 N = normalize(vec3(-dhdx * rScale, -dhdy * rScale, 1.0));
+
+          float aspect = uResolution.x / max(uResolution.y, 1.0);
+          vec3 fragPos = vec3((vUv.x - 0.5) * aspect, vUv.y - 0.5, 0.0);
+          vec3 lightPos = vec3((uLightUv.x - 0.5) * aspect, uLightUv.y - 0.5, 0.54);
+          vec3 toL = lightPos - fragPos;
+          float dist = length(toL);
+          vec3 L = toL / max(dist, 0.001);
+          vec3 V = vec3(0.0, 0.0, 1.0);
+          vec3 H = normalize(L + V);
+
+          vec2 tang = normalize(pRel.gb * 2.0 - 1.0 + vec2(1e-4, 0.0));
+          float tDotH = abs(dot(tang, normalize(H.xy + vec2(1e-4))));
+          float aniso = mix(0.65, 1.35, pow(1.0 - tDotH, 1.6));
+
+          float spot = exp(-dist * dist * 1.45);
+          float NdotL = max(dot(N, L), 0.0);
+          float NdotH = max(dot(N, H), 0.0);
+
+          float specMult = mix(0.25, 1.35, clamp(uReliefScale * 0.65, 0.0, 1.0));
+          float specBroad = pow(NdotH, 11.0) * 0.14 * spot * aniso * specMult;
+          float specCrisp = pow(NdotH, 46.0) * 0.24 * (0.25 + 0.75 * spot) * aniso * specMult;
+          vec3 lightTint = mix(vec3(1.00, 0.96, 0.88), vec3(0.96, 0.92, 1.00), uDusk * 0.45);
+          vec3 spec = lightTint * (specBroad + specCrisp);
+
+          vec3 lit = baseCol * (0.91 + 0.16 * NdotL) + spec;
+
+          vec3 bloom = sampleDreamBloom(uPaintCol, vUv);
+          lit = clamp(lit, 0.0, 1.0) + bloom * mix(0.32, 0.62, uDusk);
+
+          // Optional split-wipe comparison vs raw Pass 0 procedural pond
+          if (uSplitX > 0.002) {
+            vec3 rawCol = clamp(texture2D(uSourceTex, vUv).rgb, 0.0, 1.0);
+            float side = step(uSplitX, vUv.x);
+            lit = mix(rawCol, lit, side);
+            if (uSplitX < 0.998) {
+              float lineDist = abs(vUv.x - uSplitX) * uResolution.x;
+              float divider = smoothstep(2.4, 0.6, lineDist);
+              lit = mix(lit, vec3(1.0, 0.96, 0.86), divider * 0.92);
+            }
+          }
+
+          float vig = 1.0 - 0.16 * dot((vUv - 0.5) * vec2(1.0, 1.05), (vUv - 0.5) * vec2(1.0, 1.05));
+          gl_FragColor = vec4(clamp(lit * vig, 0.0, 1.0), 1.0);
+        }
+      `,
+    });
+    litScene.add(new THREE.Mesh(fullQuad, litMat));
+
+    // ------------------------------------------------------------------ PASS 4: Subtle 3D Canvas Tilt + Shallow Gallery DOF
+    const displayScene = new THREE.Scene();
+    const displayCam = new THREE.PerspectiveCamera(34, 1.0, 0.1, 30);
+    displayCam.position.set(0, 0, 2.75);
+
+    const displayMat = new THREE.ShaderMaterial({
+      uniforms: {
+        uLitTex: { value: litRT.texture },
+        uDofAmt: { value: 0.25 },
+        uResolution: { value: new THREE.Vector2(1024, 1024) },
+      },
+      vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+      fragmentShader: `
+        uniform sampler2D uLitTex;
+        uniform float uDofAmt;
+        uniform vec2 uResolution;
+        varying vec2 vUv;
+
+        void main() {
+          if (uDofAmt < 0.01) {
+            gl_FragColor = texture2D(uLitTex, vUv);
+            return;
+          }
+          float coc = abs(vUv.y - 0.46) * 1.35 + abs(vUv.x - 0.52) * 0.18;
+          float blurR = clamp(coc - 0.20, 0.0, 1.0) * 4.4 * uDofAmt;
+          vec2 px = blurR / max(uResolution, vec2(1.0));
+
+          vec3 acc = texture2D(uLitTex, vUv).rgb * 0.24;
+          acc += texture2D(uLitTex, vUv + vec2( 1.0,  0.0) * px).rgb * 0.10;
+          acc += texture2D(uLitTex, vUv + vec2(-1.0,  0.0) * px).rgb * 0.10;
+          acc += texture2D(uLitTex, vUv + vec2( 0.0,  1.0) * px).rgb * 0.10;
+          acc += texture2D(uLitTex, vUv + vec2( 0.0, -1.0) * px).rgb * 0.10;
+          acc += texture2D(uLitTex, vUv + vec2( 0.72,  0.72) * px * 1.4).rgb * 0.09;
+          acc += texture2D(uLitTex, vUv + vec2(-0.72,  0.72) * px * 1.4).rgb * 0.09;
+          acc += texture2D(uLitTex, vUv + vec2( 0.72, -0.72) * px * 1.4).rgb * 0.09;
+          acc += texture2D(uLitTex, vUv + vec2(-0.72, -0.72) * px * 1.4).rgb * 0.09;
+          gl_FragColor = vec4(acc, 1.0);
+        }
+      `,
+    });
+    const displayPlane = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), displayMat);
+    displayScene.add(displayPlane);
+
+    function resize() {
+      const vw = Math.max(window.innerWidth, 1);
+      const vh = Math.max(window.innerHeight, 1);
+      const aspect = vw / vh;
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+
+      renderer.setPixelRatio(dpr);
+      renderer.setSize(vw, vh, false);
+
+      const maxEdge = 1280;
+      const scale = Math.min(1, maxEdge / Math.max(vw * dpr, vh * dpr));
+      const rtW = Math.max(320, Math.round(vw * dpr * scale));
+      const rtH = Math.max(320, Math.round(vh * dpr * scale));
+
+      const srcScale = Math.min(1, 720 / Math.max(rtW, rtH));
+      const srcW = Math.max(256, Math.round(rtW * srcScale));
+      const srcH = Math.max(256, Math.round(rtH * srcScale));
+
+      const flwScale = Math.min(1, 300 / Math.max(rtW, rtH));
+      const flwW = Math.max(128, Math.round(rtW * flwScale));
+      const flwH = Math.max(128, Math.round(rtH * flwScale));
+
+      sourceRT.setSize(srcW, srcH);
+      flowRT.setSize(flwW, flwH);
+      paintMRT.setSize(rtW, rtH);
+      litRT.setSize(rtW, rtH);
+
+      sourceMat.uniforms.uAspect.value = aspect;
+      flowMat.uniforms.uTexel.value.set(1 / srcW, 1 / srcH);
+      paintMat.uniforms.uAspect.value = aspect;
+      litMat.uniforms.uResolution.value.set(rtW, rtH);
+      displayMat.uniforms.uResolution.value.set(rtW, rtH);
+
+      displayCam.aspect = aspect;
+      displayCam.updateProjectionMatrix();
+
+      const visH = 2 * Math.tan((displayCam.fov * Math.PI) / 360) * displayCam.position.z;
+      // Overscan slightly by 1.08 so gentle 3D gallery tilt never reveals dark edges
+      displayPlane.scale.set(visH * aspect * 1.08, visH * 1.08, 1);
+    }
+
+    window.addEventListener('resize', resize);
+    resize();
+
+    // ------------------------------------------------------------------ Procedural WebAudio Twilight Pond Soundscape
+    const soundEngine = {
+      ctx: null,
+      master: null,
+      padGain: null,
+      waterFilter: null,
+      chimeTimer: null,
+      active: false,
+
+      start() {
+        if (this.active) return;
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+
+        if (!this.ctx) {
+          this.ctx = new AudioCtx();
+          this.master = this.ctx.createGain();
+          this.master.gain.value = 0.0001;
+          this.master.connect(this.ctx.destination);
+
+          // Soft filtered pond water shimmer (brown/pinkish noise)
+          const bufLen = this.ctx.sampleRate * 3;
+          const noiseBuf = this.ctx.createBuffer(1, bufLen, this.ctx.sampleRate);
+          const data = noiseBuf.getChannelData(0);
+          let last = 0;
+          for (let i = 0; i < bufLen; i++) {
+            const white = Math.random() * 2 - 1;
+            last = (last + 0.03 * white) / 1.03;
+            data[i] = last * 2.2;
+          }
+          const noiseSrc = this.ctx.createBufferSource();
+          noiseSrc.buffer = noiseBuf;
+          noiseSrc.loop = true;
+
+          this.waterFilter = this.ctx.createBiquadFilter();
+          this.waterFilter.type = 'bandpass';
+          this.waterFilter.frequency.value = 440;
+          this.waterFilter.Q.value = 1.4;
+
+          const waterGain = this.ctx.createGain();
+          waterGain.gain.value = 0.14;
+
+          noiseSrc.connect(this.waterFilter);
+          this.waterFilter.connect(waterGain);
+          waterGain.connect(this.master);
+          noiseSrc.start();
+
+          // Warm Impressionist Debussy-style suspended pentatonic pad (D3, A3, E4, F#4)
+          this.padGain = this.ctx.createGain();
+          this.padGain.gain.value = 0.055;
+          const padFilter = this.ctx.createBiquadFilter();
+          padFilter.type = 'lowpass';
+          padFilter.frequency.value = 680;
+          this.padGain.connect(padFilter);
+          padFilter.connect(this.master);
+
+          [146.83, 220.0, 329.63, 369.99].forEach((freq, i) => {
+            const osc = this.ctx.createOscillator();
+            osc.type = i % 2 === 0 ? 'sine' : 'triangle';
+            osc.frequency.value = freq;
+            const g = this.ctx.createGain();
+            g.gain.value = i < 2 ? 0.34 : 0.18;
+            osc.connect(g);
+            g.connect(this.padGain);
+            osc.start();
+          });
+        }
+
+        if (this.ctx.state === 'suspended') {
+          this.ctx.resume();
+        }
+        const now = this.ctx.currentTime;
+        this.master.gain.cancelScheduledValues(now);
+        this.master.gain.setTargetAtTime(0.42, now, 0.35);
+        this.active = true;
+        this.scheduleChime();
+      },
+
+      scheduleChime() {
+        if (!this.active || !this.ctx) return;
+        const notes = [587.33, 659.25, 739.99, 880.0, 987.77, 1174.66]; // D major pentatonic
+        const freq = notes[Math.floor(Math.random() * notes.length)];
+        const now = this.ctx.currentTime;
+
+        const osc = this.ctx.createOscillator();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, now);
+
+        const g = this.ctx.createGain();
+        g.gain.setValueAtTime(0.0001, now);
+        g.gain.exponentialRampToValueAtTime(0.055, now + 0.03);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + 2.4);
+
+        osc.connect(g);
+        g.connect(this.master);
+        osc.start(now);
+        osc.stop(now + 2.5);
+
+        const nextMs = 1500 + Math.random() * 2200;
+        this.chimeTimer = window.setTimeout(() => this.scheduleChime(), nextMs);
+      },
+
+      setMood(dusk) {
+        if (!this.active || !this.ctx || !this.waterFilter) return;
+        const targetFreq = 520 - dusk * 180;
+        this.waterFilter.frequency.setTargetAtTime(targetFreq, this.ctx.currentTime, 0.25);
+      },
+
+      stop() {
+        if (!this.active) return;
+        this.active = false;
+        if (this.chimeTimer) {
+          clearTimeout(this.chimeTimer);
+          this.chimeTimer = null;
+        }
+        if (this.ctx && this.master) {
+          const now = this.ctx.currentTime;
+          this.master.gain.cancelScheduledValues(now);
+          this.master.gain.setTargetAtTime(0.0001, now, 0.2);
+        }
+      },
+    };
+
+    // ------------------------------------------------------------------ Interactive State & Controls
+    const state = {
+      playing: !prefersReducedMotion,
+      simTime: 2.8,
+      autoDusk: true,
+      dusk: 0.35,
+      reliefScale: 1.0,
+      splitX: 0.0,
+      pointerActive: false,
+      pointerLastTs: 0,
+      targetLightX: 0.5,
+      targetLightY: 0.52,
+      lightX: 0.5,
+      lightY: 0.52,
+      tiltX: 0.0,
+      tiltY: 0.0,
+    };
+
+    const btnPlay = document.getElementById('btn-play');
+    const btnSound = document.getElementById('btn-sound');
+    const btnSplit = document.getElementById('btn-split');
+    const btnAutoDusk = document.getElementById('btn-auto-dusk');
+    const btnReset = document.getElementById('btn-reset');
+    const presetButtons = Array.from(document.querySelectorAll('[data-dusk]'));
+
+    const sliderDusk = document.getElementById('slider-dusk');
+    const sliderRelief = document.getElementById('slider-relief');
+    const sliderSplit = document.getElementById('slider-split');
+    const outDusk = document.getElementById('out-dusk');
+    const outRelief = document.getElementById('out-relief');
+    const outSplit = document.getElementById('out-split');
+
+    const splitBadges = document.getElementById('split-badges');
+    const gestureHint = document.getElementById('gesture-hint');
+    const dock = document.getElementById('control-dock');
+    const btnMobileToggle = document.getElementById('btn-mobile-toggle');
+
+    function syncRangeVisual(el) {
+      el.style.setProperty('--attr-min', el.min || '0');
+      el.style.setProperty('--attr-max', el.max || '100');
+      el.style.setProperty('--control-value', el.value);
+    }
+
+    function formatDuskLabel(v) {
+      if (v <= 0.15) return 'Sunset';
+      if (v >= 0.85) return 'Twilight';
+      return `${Math.round(v * 100)}% Dusk`;
+    }
+
+    function updateHudUI() {
+      btnPlay.textContent = state.playing ? 'Pause' : 'Play';
+
+      const duskPct = Math.round(state.dusk * 100);
+      sliderDusk.value = String(duskPct);
+      syncRangeVisual(sliderDusk);
+      const duskText = state.autoDusk ? `Auto (${formatDuskLabel(state.dusk)})` : formatDuskLabel(state.dusk);
+      outDusk.textContent = duskText;
+      sliderDusk.setAttribute('aria-valuetext', duskText);
+
+      const relPct = Math.round(state.reliefScale * 100);
+      sliderRelief.value = String(relPct);
+      syncRangeVisual(sliderRelief);
+      outRelief.textContent = `${relPct}%`;
+      sliderRelief.setAttribute('aria-valuetext', `${relPct}% impasto relief`);
+
+      const splitPct = Math.round(state.splitX * 100);
+      sliderSplit.value = String(splitPct);
+      syncRangeVisual(sliderSplit);
+      const splitText = splitPct <= 1 ? 'Painted' : (splitPct >= 99 ? 'Raw Source' : `${splitPct}% Split`);
+      outSplit.textContent = splitText;
+      sliderSplit.setAttribute('aria-valuetext', splitText);
+
+      const isSplitMid = state.splitX > 0.05 && state.splitX < 0.95;
+      splitBadges.classList.toggle('visible', isSplitMid);
+      btnSplit.setAttribute('aria-pressed', String(Math.abs(state.splitX - 0.5) < 0.05));
+
+      btnAutoDusk.classList.toggle('active', state.autoDusk);
+      presetButtons.forEach((b) => {
+        const val = parseFloat(b.dataset.dusk);
+        b.classList.toggle('active', !state.autoDusk && Math.abs(state.dusk - val) < 0.06);
+      });
+    }
+
+    btnPlay.addEventListener('click', () => {
+      state.playing = !state.playing;
+      updateHudUI();
+    });
+
+    btnSound.addEventListener('click', () => {
+      if (soundEngine.active) {
+        soundEngine.stop();
+        btnSound.textContent = 'Sound: Off';
+        btnSound.setAttribute('aria-pressed', 'false');
+      } else {
+        soundEngine.start();
+        soundEngine.setMood(state.dusk);
+        btnSound.textContent = 'Sound: On';
+        btnSound.setAttribute('aria-pressed', 'true');
+      }
+    });
+
+    btnSplit.addEventListener('click', () => {
+      state.splitX = Math.abs(state.splitX - 0.5) < 0.05 ? 0.0 : 0.5;
+      updateHudUI();
+    });
+
+    btnAutoDusk.addEventListener('click', () => {
+      state.autoDusk = true;
+      updateHudUI();
+    });
+
+    presetButtons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.autoDusk = false;
+        state.dusk = parseFloat(btn.dataset.dusk);
+        soundEngine.setMood(state.dusk);
+        updateHudUI();
+      });
+    });
+
+    sliderDusk.addEventListener('input', () => {
+      state.autoDusk = false;
+      state.dusk = parseFloat(sliderDusk.value) / 100;
+      soundEngine.setMood(state.dusk);
+      updateHudUI();
+    });
+
+    sliderRelief.addEventListener('input', () => {
+      state.reliefScale = parseFloat(sliderRelief.value) / 100;
+      updateHudUI();
+    });
+
+    sliderSplit.addEventListener('input', () => {
+      state.splitX = parseFloat(sliderSplit.value) / 100;
+      updateHudUI();
+    });
+
+    btnReset.addEventListener('click', () => {
+      state.playing = !prefersReducedMotion;
+      state.autoDusk = true;
+      state.dusk = 0.35;
+      state.reliefScale = 1.0;
+      state.splitX = 0.0;
+      state.pointerActive = false;
+      updateHudUI();
+    });
+
+    btnMobileToggle.addEventListener('click', () => {
+      const collapsed = dock.classList.toggle('collapsed');
+      btnMobileToggle.textContent = collapsed ? 'Controls' : 'Hide';
+      btnMobileToggle.setAttribute('aria-expanded', String(!collapsed));
+    });
+
+    // Pointer steering for 3D gallery raking light + subtle canvas tilt
+    function handlePointer(e) {
+      const rect = renderer.domElement.getBoundingClientRect();
+      const nx = (e.clientX - rect.left) / Math.max(rect.width, 1);
+      const ny = 1.0 - (e.clientY - rect.top) / Math.max(rect.height, 1);
+      state.targetLightX = Math.min(Math.max(nx, 0.05), 0.95);
+      state.targetLightY = Math.min(Math.max(ny, 0.05), 0.95);
+      state.pointerActive = true;
+      state.pointerLastTs = performance.now();
+      gestureHint.classList.add('hidden');
+    }
+
+    renderer.domElement.addEventListener('pointermove', handlePointer);
+    renderer.domElement.addEventListener('pointerdown', handlePointer);
+    renderer.domElement.addEventListener('pointerleave', () => {
+      state.pointerActive = false;
+    });
+
+    // ------------------------------------------------------------------ Render Loop
+    let lastTs = performance.now();
+
+    function renderFrame(nowTs) {
+      const dt = Math.min((nowTs - lastTs) / 1000, 0.05);
+      lastTs = nowTs;
+
+      if (state.playing) {
+        state.simTime = (state.simTime + dt) % DURATION;
+      }
+      const phi = (state.simTime / DURATION) * Math.PI * 2;
+
+      if (state.autoDusk && state.playing) {
+        state.dusk = 0.5 - 0.5 * Math.cos(phi);
+        soundEngine.setMood(state.dusk);
+        const duskPct = Math.round(state.dusk * 100);
+        if (sliderDusk.value !== String(duskPct)) {
+          sliderDusk.value = String(duskPct);
+          syncRangeVisual(sliderDusk);
+          outDusk.textContent = `Auto (${formatDuskLabel(state.dusk)})`;
+        }
+      }
+
+      const pointerIdle = !state.pointerActive || (nowTs - state.pointerLastTs > 3500);
+      const desiredLx = pointerIdle ? (0.50 + 0.30 * Math.sin(phi)) : state.targetLightX;
+      const desiredLy = pointerIdle ? (0.52 + 0.20 * Math.sin(2.0 * phi)) : state.targetLightY;
+
+      const lerpK = 1 - Math.exp(-dt * 6.5);
+      state.lightX += (desiredLx - state.lightX) * lerpK;
+      state.lightY += (desiredLy - state.lightY) * lerpK;
+
+      const breath = 0.5 - 0.5 * Math.cos(phi);
+      const desiredTiltX = prefersReducedMotion ? 0 : (pointerIdle ? (-0.015 - 0.045 * breath) : (state.lightY - 0.5) * -0.09);
+      const desiredTiltY = prefersReducedMotion ? 0 : (pointerIdle ? (0.04 * Math.sin(phi)) : (state.lightX - 0.5) * 0.11);
+      state.tiltX += (desiredTiltX - state.tiltX) * lerpK;
+      state.tiltY += (desiredTiltY - state.tiltY) * lerpK;
+
+      // Pass 0: Source Pond
+      sourceMat.uniforms.uPhi.value = phi;
+      sourceMat.uniforms.uDusk.value = state.dusk;
+      renderer.setRenderTarget(sourceRT);
+      renderer.setClearColor(0x000000, 1);
+      renderer.clear(true, false, false);
+      renderer.render(sourceScene, orthoCam);
+
+      // Pass 1: Structure Tensor Flow Field
+      renderer.setRenderTarget(flowRT);
+      renderer.clear(true, false, false);
+      renderer.render(flowScene, orthoCam);
+
+      // Pass 2: 25,920 Wet-on-Wet Oil Brushstrokes (MRT)
+      paintMat.uniforms.uPhi.value = phi;
+      renderer.setRenderTarget(paintMRT);
+      renderer.setClearColor(0x000000, 0);
+      renderer.clear(true, false, false);
+      renderer.render(paintScene, orthoCam);
+
+      // Pass 3: Raking Light + Anisotropic Sheen + HDR Halation + Split Wipe
+      litMat.uniforms.uLightUv.value.set(state.lightX, state.lightY);
+      litMat.uniforms.uDusk.value = state.dusk;
+      litMat.uniforms.uReliefScale.value = state.reliefScale;
+      litMat.uniforms.uSplitX.value = state.splitX;
+      renderer.setRenderTarget(litRT);
+      renderer.clear(true, false, false);
+      renderer.render(litScene, orthoCam);
+
+      // Pass 4: Subtle 3D Canvas Tilt + Shallow Gallery DOF
+      displayPlane.rotation.x = state.tiltX;
+      displayPlane.rotation.y = state.tiltY;
+      displayPlane.position.z = prefersReducedMotion ? 0.0 : (0.04 + 0.12 * breath);
+      displayMat.uniforms.uDofAmt.value = state.splitX > 0.02 ? 0.0 : (0.08 + 0.32 * state.dusk);
+
+      renderer.setRenderTarget(null);
+      renderer.setClearColor(0x080c16, 1);
+      renderer.clear(true, true, false);
+      renderer.render(displayScene, displayCam);
+
+      requestAnimationFrame(renderFrame);
+    }
+
+    updateHudUI();
+    window.__MONET_READY__ = true;
+    requestAnimationFrame(renderFrame);
+  </script>
+</body>
+</html>
