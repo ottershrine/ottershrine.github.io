@@ -888,8 +888,8 @@
         <img
           id="hero-poster"
           class="hero-poster"
-          src="thumbs/monet-pond.jpg"
-          alt="Monet Twilight Pond live WebGL2 impasto oil painting preview"
+          src="thumbs/brushstroke-koi.jpg"
+          alt="3D Brushstroke Koi Pond live WebGL2 sculpture built from 6,819 floating brushstrokes"
           fetchpriority="high"
         />
         <iframe
@@ -906,17 +906,17 @@
         <div class="hero-copy">
           <div class="live-pill">
             <span class="live-dot" aria-hidden="true"></span>
-            <span id="hero-kicker">Now Running Live · 25,920 Oil Brushstrokes</span>
+            <span id="hero-kicker">Now Running Live · 6,819 3D Brushstrokes · 0 Meshes</span>
           </div>
           <h1 class="hero-title" id="hero-title">
-            Monet Twilight <em>Pond</em>
+            3D Brushstroke <em>Koi Pond</em>
           </h1>
           <p class="hero-desc" id="hero-desc">
-            Living 3D brushstroke sculptures, micro-voxel oceans, and pure WebGL2 worlds running directly in your browser — zero cloud GPUs, new playable lab every week.
+            A living koi pond sculpted from 6,819 floating 3D brushstrokes rigged to 12-bone hydrodynamic spines — explode the strokes, replay the build, and shift day into twilight live.
           </p>
           <div class="hero-actions">
-            <a class="btn-ivory" id="hero-launch" href="./monet-pond/">
-              Enter Interactive Demo →
+            <a class="btn-ivory" id="hero-launch" href="./brushstroke-koi/">
+              Enter Koi Pond →
             </a>
             <a class="btn-glass" href="https://x.com/ottershrine" target="_blank" rel="noopener">
               <svg class="x-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>
@@ -928,10 +928,11 @@
         <div class="stage-switcher">
           <span class="switcher-label">Preview Live Stage</span>
           <div class="switcher-pills" role="group" aria-label="Switch live hero preview">
-            <button type="button" class="stage-tab" data-stage="monet" aria-pressed="true">01 Monet Pond</button>
-            <button type="button" class="stage-tab" data-stage="otter" aria-pressed="false">02 Otter Shrine</button>
-            <button type="button" class="stage-tab" data-stage="coastal" aria-pressed="false">03 Coastal Voxels</button>
-            <button type="button" class="stage-tab" data-stage="lantern" aria-pressed="false">04 Lantern Alley</button>
+            <button type="button" class="stage-tab" data-stage="koi" aria-pressed="true">01 Brushstroke Koi</button>
+            <button type="button" class="stage-tab" data-stage="monet" aria-pressed="false">02 Monet Pond</button>
+            <button type="button" class="stage-tab" data-stage="otter" aria-pressed="false">03 Otter Shrine</button>
+            <button type="button" class="stage-tab" data-stage="coastal" aria-pressed="false">04 Coastal Voxels</button>
+            <button type="button" class="stage-tab" data-stage="lantern" aria-pressed="false">05 Lantern Alley</button>
           </div>
         </div>
       </div>
@@ -950,10 +951,33 @@
       <div class="exhibition-grid">
         <article class="plate">
           <img
+            src="thumbs/brushstroke-koi.jpg"
+            alt="Animated 3D brushstroke koi pond with glowing stone lantern and lily pads built from 6,819 floating strokes in WebGL2"
+            width="1200"
+            height="630"
+          />
+          <div class="plate-top">
+            <span class="spec-pill">6,819 3D strokes · 0 meshes</span>
+            <span class="launch-badge">Live ↗</span>
+          </div>
+          <div class="plate-body">
+            <h3 class="plate-title">
+              <a class="card-link" href="./brushstroke-koi/">3D Brushstroke Koi Pond</a>
+            </h3>
+            <p class="plate-desc">Four swimming koi rigged to 12-bone hydrodynamic spines out of floating gouache strokes — explode in 3D, reveal bones, replay assembly, and ripple the pond.</p>
+            <div class="plate-foot">
+              <span class="plate-cta">Launch 3D Koi Pond →</span>
+            </div>
+          </div>
+        </article>
+
+        <article class="plate">
+          <img
             src="thumbs/monet-pond.jpg"
             alt="Monet-style twilight lotus and lantern pond rendered with 25,920 procedural impasto oil brushstrokes in WebGL2"
             width="1200"
             height="630"
+            loading="lazy"
           />
           <div class="plate-top">
             <span class="spec-pill">25,920 brushstrokes · WebAudio</span>
@@ -1133,6 +1157,15 @@
 
   <script type="module">
     const STAGES = {
+      koi: {
+        kicker: 'Now Running Live · 6,819 3D Brushstrokes · 0 Meshes',
+        titleHtml: '3D Brushstroke <em>Koi Pond</em>',
+        desc: 'A living koi pond sculpted from 6,819 floating 3D brushstrokes rigged to 12-bone hydrodynamic spines — explode the strokes, replay the build, and shift day into twilight live.',
+        poster: 'thumbs/brushstroke-koi.jpg',
+        embed: './brushstroke-koi/?hud=0',
+        href: './brushstroke-koi/',
+        cta: 'Enter Koi Pond →',
+      },
       monet: {
         kicker: 'Now Running Live · 25,920 Oil Brushstrokes',
         titleHtml: 'Monet Twilight <em>Pond</em>',
@@ -1180,7 +1213,7 @@
     const heroLaunch = document.getElementById('hero-launch');
     const tabs = Array.from(document.querySelectorAll('.stage-tab'));
 
-    let currentKey = 'monet';
+    let currentKey = 'koi';
 
     function selectStage(key, loadLive = true) {
       const s = STAGES[key];
@@ -1221,10 +1254,10 @@
       });
     });
 
-    // Load live Monet Pond canvas in the hero stage after first paint
+    // Load live Brushstroke Koi canvas in the hero stage after first paint
     if (!reducedMotion) {
       window.addEventListener('load', () => {
-        selectStage('monet', true);
+        selectStage('koi', true);
       }, { once: true });
     }
   </script>

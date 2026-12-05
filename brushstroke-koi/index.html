@@ -1,0 +1,2088 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="color-scheme" content="dark" />
+  <title>3D Brushstroke Koi Pond — 6,819 Living Strokes (0 Meshes) · @ottershrine</title>
+  <meta name="description" content="Interactive WebGL2 / Three.js swimming koi pond built from 6,819 floating 3D gouache brushstrokes and zero solid meshes. Drag to 360° orbit, zoom into wet bristle normals, explode the 3D shell, inspect the 12-bone spine rig, and scrub the live step-by-step assembly." />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🦦</text></svg>" />
+
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="3D Brushstroke Koi Pond — 6,819 Living Strokes (0 Meshes)" />
+  <meta property="og:description" content="Interactive WebGL2 koi pond made of 6,819 floating 3D brushstrokes bound to 12-bone swimming spines — orbit, explode in 3D, scrub the live build-up, and trigger twilight ripples." />
+  <meta property="og:url" content="https://ottershrine.github.io/brushstroke-koi/" />
+  <meta property="og:image" content="https://ottershrine.github.io/brushstroke-koi/preview.jpg" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:site" content="@ottershrine" />
+  <meta name="twitter:title" content="3D Brushstroke Koi Pond — 6,819 Living Strokes (0 Meshes)" />
+  <meta name="twitter:description" content="Zero solid meshes — 6,819 floating 3D brushstrokes swimming on 12-bone spines in live WebGL2. Orbit, explode, scrub assembly, and relight." />
+  <meta name="twitter:image" content="https://ottershrine.github.io/brushstroke-koi/preview.jpg" />
+
+  <style>
+    :root {
+      --bg: #080c16;
+      --glass: rgba(10, 15, 26, 0.76);
+      --glass-strong: rgba(10, 15, 26, 0.88);
+      --border: rgba(255, 255, 255, 0.14);
+      --border-hover: rgba(251, 191, 36, 0.48);
+      --text: #f8fafc;
+      --muted: #cbd5e1;
+      --cyan: #38bdf8;
+      --amber: #fbbf24;
+      --emerald: #4ade80;
+      --coral: #fb7185;
+      --radius-pill: 999px;
+      --radius-dock: 18px;
+      --shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+      --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100dvw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font);
+      -webkit-font-smoothing: antialiased;
+      user-select: none;
+    }
+
+    #webgl-stage {
+      position: fixed;
+      inset: 0;
+      width: 100dvw;
+      height: 100dvh;
+      display: block;
+      touch-action: none;
+      cursor: grab;
+    }
+
+    #webgl-stage.dragging {
+      cursor: grabbing;
+    }
+
+    .hud-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    body.hud-hidden .hud-layer {
+      display: none;
+    }
+
+    .top-bar {
+      position: fixed;
+      top: max(14px, env(safe-area-inset-top));
+      left: max(14px, env(safe-area-inset-left));
+      right: max(14px, env(safe-area-inset-right));
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      pointer-events: none;
+    }
+
+    .nav-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      pointer-events: auto;
+    }
+
+    .hud-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 8px 13px;
+      border-radius: var(--radius-pill);
+      background: var(--glass);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      color: var(--text);
+      text-decoration: none;
+      font-size: clamp(0.74rem, 0.72rem + 0.18vw, 0.84rem);
+      font-weight: 600;
+      line-height: 1;
+      letter-spacing: -0.01em;
+      box-shadow: var(--shadow);
+      transition: border-color 140ms ease, background 140ms ease;
+    }
+
+    a.hud-pill:hover {
+      border-color: var(--border-hover);
+      background: var(--glass-strong);
+    }
+
+    a.hud-pill:focus-visible,
+    button:focus-visible {
+      outline: 2px solid var(--amber);
+      outline-offset: 3px;
+    }
+
+    .hud-pill .accent {
+      color: var(--amber);
+    }
+
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .dot.amber {
+      background: var(--amber);
+      box-shadow: 0 0 10px rgba(251, 191, 36, 0.85);
+    }
+
+    .gesture-hint {
+      position: fixed;
+      left: 50%;
+      bottom: calc(max(14px, env(safe-area-inset-bottom)) + 138px);
+      transform: translateX(-50%);
+      padding: 6px 13px;
+      border-radius: var(--radius-pill);
+      background: rgba(10, 15, 26, 0.72);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 0.76rem;
+      font-weight: 500;
+      white-space: nowrap;
+      pointer-events: none;
+      transition: opacity 280ms ease;
+    }
+
+    .gesture-hint.hidden {
+      opacity: 0;
+    }
+
+    .dock-wrap {
+      position: fixed;
+      left: max(14px, env(safe-area-inset-left));
+      right: max(14px, env(safe-area-inset-right));
+      bottom: max(14px, env(safe-area-inset-bottom));
+      display: flex;
+      justify-content: center;
+      pointer-events: none;
+    }
+
+    .dock {
+      container-type: inline-size;
+      width: min(800px, 100%);
+      padding: 12px 15px;
+      border-radius: var(--radius-dock);
+      background: var(--glass);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      box-shadow: var(--shadow);
+      pointer-events: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .dock-header-mobile {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .dock-title-mobile {
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: var(--text);
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .mobile-toggle-btn {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: var(--radius-pill);
+      padding: 5px 11px;
+      font-size: 0.74rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .dock-body {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .actions-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .chip-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .chip {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text);
+      border-radius: var(--radius-pill);
+      padding: 7px 12px;
+      font-family: inherit;
+      font-size: clamp(0.74rem, 0.72rem + 0.14vw, 0.82rem);
+      font-weight: 650;
+      line-height: 1;
+      cursor: pointer;
+      transition: background 140ms ease, border-color 140ms ease, color 140ms ease;
+      white-space: nowrap;
+    }
+
+    .chip:hover {
+      background: rgba(255, 255, 255, 0.13);
+      border-color: rgba(255, 255, 255, 0.28);
+    }
+
+    .chip[aria-pressed="true"],
+    .chip.active {
+      background: rgba(251, 191, 36, 0.2);
+      border-color: rgba(251, 191, 36, 0.72);
+      color: #fef3c7;
+    }
+
+    .chip.cyan-active[aria-pressed="true"],
+    .chip.cyan-active.active {
+      background: rgba(56, 189, 248, 0.2);
+      border-color: rgba(56, 189, 248, 0.72);
+      color: #e0f2fe;
+    }
+
+    .sliders-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+      align-items: center;
+    }
+
+    .slider-field {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    .slider-meta {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 6px;
+      font-size: 0.74rem;
+    }
+
+    .slider-meta label {
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .slider-meta output {
+      color: var(--text);
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    /* Native range slider styling (separate WebKit & Firefox blocks) */
+    input[type="range"] {
+      --slider-track-size: 0.375rem;
+      --slider-thumb-size: 1.05rem;
+      --slider-track-radius: 999px;
+      --slider-thumb-radius: 50%;
+      --slider-track-color: rgba(255, 255, 255, 0.24);
+      --slider-fill-color: var(--amber);
+      --slider-thumb-color: #ffffff;
+      --slider-direction: to right;
+      --attr-min: attr(min type(<number>), 0);
+      --attr-max: attr(max type(<number>), 100);
+      --control-value: attr(value type(<number>), 0);
+      --slider-progress: calc(
+        progress(var(--control-value), var(--attr-min), var(--attr-max)) * 100%
+      );
+
+      appearance: none;
+      inline-size: 100%;
+      block-size: 2.25rem;
+      margin: 0;
+      padding: 0;
+      border: 0;
+      border-radius: 0;
+      background: transparent;
+      cursor: pointer;
+    }
+
+    input[type="range"].slider-cyan {
+      --slider-fill-color: var(--cyan);
+    }
+
+    @supports not (opacity: progress(1, 0, 100)) {
+      input[type="range"] {
+        --slider-progress: calc(
+          (var(--control-value) - var(--attr-min)) /
+          (var(--attr-max) - var(--attr-min)) * 100%
+        );
+      }
+    }
+
+    /* WebKit / Blink */
+    input[type="range"]::-webkit-slider-runnable-track {
+      block-size: var(--slider-track-size);
+      border: 0;
+      border-radius: var(--slider-track-radius);
+      background: linear-gradient(
+        var(--slider-direction),
+        var(--slider-fill-color) var(--slider-progress),
+        var(--slider-track-color) var(--slider-progress)
+      );
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      inline-size: var(--slider-thumb-size);
+      block-size: var(--slider-thumb-size);
+      margin-block-start: calc((var(--slider-track-size) - var(--slider-thumb-size)) / 2);
+      border: 2px solid var(--slider-fill-color);
+      border-radius: var(--slider-thumb-radius);
+      background: var(--slider-thumb-color);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+    }
+
+    /* Firefox */
+    input[type="range"]::-moz-range-track {
+      block-size: var(--slider-track-size);
+      border: 0;
+      border-radius: var(--slider-track-radius);
+      background: var(--slider-track-color);
+    }
+
+    input[type="range"]::-moz-range-progress {
+      block-size: var(--slider-track-size);
+      border-radius: var(--slider-track-radius);
+      background: var(--slider-fill-color);
+    }
+
+    input[type="range"]::-moz-range-thumb {
+      inline-size: var(--slider-thumb-size);
+      block-size: var(--slider-thumb-size);
+      border: 2px solid var(--slider-fill-color);
+      border-radius: var(--slider-thumb-radius);
+      background: var(--slider-thumb-color);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+    }
+
+    input[type="range"]:focus-visible {
+      outline: 2px solid var(--slider-fill-color);
+      outline-offset: 4px;
+    }
+
+    @container (max-width: 580px) {
+      .sliders-grid {
+        grid-template-columns: 1fr;
+        gap: 4px;
+      }
+      input[type="range"] {
+        block-size: 2rem;
+      }
+    }
+
+    @media (max-width: 680px) {
+      .stat-pill {
+        display: none;
+      }
+      .dock {
+        padding: 10px 12px;
+        gap: 8px;
+      }
+      .dock-header-mobile {
+        display: flex;
+      }
+      .dock.collapsed .dock-body {
+        display: none;
+      }
+      .gesture-hint {
+        display: none;
+      }
+    }
+  </style>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "../otter-shrine-brushstrokes/vendor/three.module.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div class="hud-layer">
+    <header class="top-bar">
+      <nav class="nav-group" aria-label="Ottershrine navigation">
+        <a class="hud-pill" href="https://ottershrine.github.io/">← All Labs</a>
+        <a class="hud-pill" href="https://x.com/ottershrine" target="_blank" rel="noopener">
+          Built by <span class="accent">@ottershrine</span>
+        </a>
+      </nav>
+      <div class="hud-pill stat-pill" aria-live="polite">
+        <span class="dot amber" aria-hidden="true"></span>
+        <span><strong>6,819</strong> 3D brushstrokes · <strong>0</strong> meshes</span>
+      </div>
+    </header>
+
+    <div class="gesture-hint" id="gesture-hint">Drag to 360° orbit · Scroll or pinch to zoom · Double-click for ripple</div>
+
+    <div class="dock-wrap">
+      <section class="dock" id="control-dock" aria-label="3D Brushstroke Koi Controls">
+        <div class="dock-header-mobile">
+          <span class="dock-title-mobile"><span class="dot amber" aria-hidden="true"></span>6,819 3D brushstrokes</span>
+          <button type="button" class="mobile-toggle-btn" id="btn-mobile-toggle" aria-expanded="true" aria-controls="dock-body">Hide</button>
+        </div>
+
+        <div class="dock-body" id="dock-body">
+          <div class="actions-row">
+            <div class="chip-group">
+              <button type="button" class="chip" id="btn-play">Pause</button>
+              <button type="button" class="chip" id="btn-explode" aria-pressed="false">Explode 3D</button>
+              <button type="button" class="chip cyan-active" id="btn-bones" aria-pressed="false">12 Bones</button>
+              <button type="button" class="chip" id="btn-replay">Replay Build</button>
+              <button type="button" class="chip" id="btn-ripple">Pond Ripple</button>
+            </div>
+            <div class="chip-group" role="group" aria-label="Lighting presets">
+              <button type="button" class="chip" data-dusk="0.12">Day</button>
+              <button type="button" class="chip active" data-dusk="1">Twilight</button>
+              <button type="button" class="chip" id="btn-reset">Reset</button>
+            </div>
+          </div>
+
+          <div class="sliders-grid">
+            <div class="slider-field">
+              <div class="slider-meta">
+                <label for="slider-explode">3D Stroke Explode</label>
+                <output for="slider-explode" id="out-explode">0%</output>
+              </div>
+              <input type="range" id="slider-explode" min="0" max="100" step="1" value="0" aria-label="3D brushstroke explode distance" aria-valuetext="0%" />
+            </div>
+
+            <div class="slider-field">
+              <div class="slider-meta">
+                <label for="slider-build">Build Assembly</label>
+                <output for="slider-build" id="out-build">Full Pond</output>
+              </div>
+              <input type="range" id="slider-build" class="slider-cyan" min="0" max="100" step="1" value="100" aria-label="Step-by-step pond assembly" aria-valuetext="Full Pond" />
+            </div>
+
+            <div class="slider-field">
+              <div class="slider-meta">
+                <label for="slider-dusk">Day → Twilight</label>
+                <output for="slider-dusk" id="out-dusk">Twilight</output>
+              </div>
+              <input type="range" id="slider-dusk" min="0" max="100" step="1" value="100" aria-label="Daylight to twilight lighting" aria-valuetext="Twilight" />
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('hud') === '0') {
+      document.body.classList.add('hud-hidden');
+    }
+
+    const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const DURATION = 16.0;
+
+    const renderer = new THREE.WebGLRenderer({
+      antialias: true,
+      preserveDrawingBuffer: true,
+      powerPreference: 'high-performance',
+    });
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.NoToneMapping;
+    renderer.domElement.id = 'webgl-stage';
+    renderer.domElement.setAttribute('aria-label', 'Interactive 3D Brushstroke Koi Pond WebGL2 canvas');
+    document.body.prepend(renderer.domElement);
+
+    const isWebGL2 = renderer.capabilities.isWebGL2;
+    const hasHalfFloat = isWebGL2 && Boolean(
+      renderer.extensions.get('EXT_color_buffer_float') ||
+      renderer.extensions.get('EXT_color_buffer_half_float')
+    );
+
+    const paintRT = new THREE.WebGLRenderTarget(1024, 1024, {
+      samples: isWebGL2 ? 4 : 0,
+      type: hasHalfFloat ? THREE.HalfFloatType : THREE.UnsignedByteType,
+    });
+
+    const camera = new THREE.PerspectiveCamera(36, 1.0, 0.15, 120);
+
+    function makeRng(seed = 20261209) {
+      let s = seed >>> 0;
+      return () => {
+        s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
+        return s / 4294967296;
+      };
+    }
+    const rng = makeRng(20261209);
+
+    // ------------------------------------------------------------------ Procedural Filbert Gouache + Bristle Normal Atlas
+    function makeSurfaceDabAtlas() {
+      const S = 512;
+      const cCol = document.createElement('canvas');
+      cCol.width = S; cCol.height = S;
+      const ctx = cCol.getContext('2d');
+
+      const cH = document.createElement('canvas');
+      cH.width = S; cH.height = S;
+      const hCtx = cH.getContext('2d');
+      hCtx.fillStyle = '#000000';
+      hCtx.fillRect(0, 0, S, S);
+
+      const r = makeRng(419);
+      for (let tile = 0; tile < 4; tile++) {
+        const ox = (tile % 2) * 256 + 128;
+        const oy = Math.floor(tile / 2) * 256 + 128;
+
+        const drawStrokeBody = (targetCtx, isHeight) => {
+          targetCtx.save();
+          targetCtx.translate(ox, oy);
+          const rx = 96 + (tile % 2) * 6;
+          const ry = 56 + Math.floor(tile / 2) * 4;
+          const grad = targetCtx.createRadialGradient(0, 0, 14, 0, 0, 102);
+          if (isHeight) {
+            grad.addColorStop(0.0, 'rgba(185,185,185,1.0)');
+            grad.addColorStop(0.68, 'rgba(235,235,235,0.95)');
+            grad.addColorStop(0.88, 'rgba(140,140,140,0.65)');
+            grad.addColorStop(1.0, 'rgba(0,0,0,0.0)');
+          } else {
+            grad.addColorStop(0.0, 'rgba(250,250,250,0.99)');
+            grad.addColorStop(0.84, 'rgba(244,244,244,0.98)');
+            grad.addColorStop(0.95, 'rgba(236,236,236,0.62)');
+            grad.addColorStop(1.0, 'rgba(230,230,230,0.0)');
+          }
+          targetCtx.fillStyle = grad;
+          targetCtx.beginPath();
+          targetCtx.roundRect(-rx, -ry, rx * 2, ry * 2, ry * 0.72);
+          targetCtx.fill();
+
+          for (let b = 0; b < 24; b++) {
+            const u = (b / 23) - 0.5;
+            const yOff = u * ry * 1.65 + (r() - 0.5) * 3.5;
+            const xHalf = rx * (0.86 + r() * 0.16) * (1.0 - 0.18 * u * u);
+            const lw = 3.5 + r() * 4.5;
+            const bend = (r() - 0.5) * 5.0;
+            if (isHeight) {
+              const hv = b % 2 === 0 ? 250 : 120;
+              targetCtx.strokeStyle = `rgba(${hv},${hv},${hv},0.55)`;
+            } else {
+              const cv = Math.round(240 + (b % 2 === 0 ? 10 : -6) + (r() - 0.5) * 6);
+              targetCtx.strokeStyle = `rgba(${cv},${cv},${cv},0.72)`;
+            }
+            targetCtx.lineWidth = lw;
+            targetCtx.lineCap = 'round';
+            targetCtx.beginPath();
+            targetCtx.moveTo(-xHalf, yOff);
+            targetCtx.quadraticCurveTo(0, yOff + bend, xHalf, yOff + (r() - 0.5) * 3.0);
+            targetCtx.stroke();
+          }
+          targetCtx.restore();
+        };
+
+        drawStrokeBody(ctx, false);
+        drawStrokeBody(hCtx, true);
+      }
+
+      const hData = hCtx.getImageData(0, 0, S, S).data;
+      const cNorm = document.createElement('canvas');
+      cNorm.width = S; cNorm.height = S;
+      const nCtx = cNorm.getContext('2d');
+      const nImg = nCtx.createImageData(S, S);
+      const out = nImg.data;
+      const getH = (x, y) => hData[((Math.max(0, Math.min(S - 1, y)) * S + Math.max(0, Math.min(S - 1, x))) << 2)] / 255;
+
+      for (let y = 0; y < S; y++) {
+        for (let x = 0; x < S; x++) {
+          const tl = getH(x - 1, y - 1), tc = getH(x, y - 1), tr = getH(x + 1, y - 1);
+          const ml = getH(x - 1, y),                          mr = getH(x + 1, y);
+          const bl = getH(x - 1, y + 1), bc = getH(x, y + 1), br = getH(x + 1, y + 1);
+          const dx = (tr + 2 * mr + br) - (tl + 2 * ml + bl);
+          const dy = (bl + 2 * bc + br) - (tl + 2 * tc + tr);
+          let nx = -dx * 2.2, ny = -dy * 2.2, nz = 1.0;
+          const inv = 1.0 / Math.hypot(nx, ny, nz);
+          const idx = (y * S + x) << 2;
+          out[idx + 0] = Math.round((nx * inv * 0.5 + 0.5) * 255);
+          out[idx + 1] = Math.round((ny * inv * 0.5 + 0.5) * 255);
+          out[idx + 2] = Math.round((nz * inv * 0.5 + 0.5) * 255);
+          out[idx + 3] = 255;
+        }
+      }
+      nCtx.putImageData(nImg, 0, 0);
+
+      const colorTex = new THREE.CanvasTexture(cCol); colorTex.needsUpdate = true;
+      const normalTex = new THREE.CanvasTexture(cNorm); normalTex.needsUpdate = true;
+      return { colorTex, normalTex };
+    }
+
+    function makeRibbonBrushTexture() {
+      const c = document.createElement('canvas');
+      c.width = 256; c.height = 64;
+      const ctx = c.getContext('2d');
+      const r = makeRng(613);
+      for (let i = 0; i < 18; i++) {
+        const y = 10 + (i / 17) * 44;
+        const lum = Math.round(225 + r() * 30);
+        ctx.strokeStyle = `rgba(${lum},${lum},${lum},${0.76 + r() * 0.24})`;
+        ctx.lineWidth = 3.0 + r() * 3.5;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(6 + r() * 14, y);
+        ctx.lineTo(250 - r() * 14, y + (r() - 0.5) * 4);
+        ctx.stroke();
+      }
+      ctx.globalCompositeOperation = 'destination-in';
+      const gx = ctx.createLinearGradient(0, 0, 256, 0);
+      gx.addColorStop(0.0, 'rgba(255,255,255,0)');
+      gx.addColorStop(0.10, 'rgba(255,255,255,1)');
+      gx.addColorStop(0.86, 'rgba(255,255,255,0.85)');
+      gx.addColorStop(1.0, 'rgba(255,255,255,0)');
+      ctx.fillStyle = gx;
+      ctx.fillRect(0, 0, 256, 64);
+      const tex = new THREE.CanvasTexture(c); tex.needsUpdate = true;
+      return tex;
+    }
+
+    function makeGouacheWaterTex() {
+      const c = document.createElement('canvas');
+      c.width = 256; c.height = 256;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#808080';
+      ctx.fillRect(0, 0, 256, 256);
+      const r = makeRng(909);
+      for (let i = 0; i < 380; i++) {
+        const x = r() * 256, y = r() * 256;
+        const len = 22 + r() * 48, wid = 5 + r() * 10;
+        const v = Math.round(98 + r() * 60);
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate((r() - 0.5) * 0.5);
+        ctx.fillStyle = `rgba(${v},${v},${v},0.34)`;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, len * 0.5, wid * 0.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = THREE.RepeatWrapping; tex.wrapT = THREE.RepeatWrapping;
+      tex.needsUpdate = true;
+      return tex;
+    }
+
+    function makePetalTexture() {
+      const c = document.createElement('canvas');
+      c.width = 128; c.height = 128;
+      const ctx = c.getContext('2d');
+      ctx.save(); ctx.translate(64, 64);
+      const g = ctx.createRadialGradient(0, -8, 6, 0, 0, 52);
+      g.addColorStop(0, 'rgba(255,255,255,0.98)');
+      g.addColorStop(0.7, 'rgba(248,236,240,0.92)');
+      g.addColorStop(1, 'rgba(235,210,220,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.moveTo(0, -48);
+      ctx.bezierCurveTo(36, -34, 42, 20, 8, 46);
+      ctx.lineTo(0, 34);
+      ctx.lineTo(-8, 46);
+      ctx.bezierCurveTo(-42, 20, -36, -34, 0, -48);
+      ctx.fill();
+      ctx.restore();
+      const tex = new THREE.CanvasTexture(c); tex.needsUpdate = true;
+      return tex;
+    }
+
+    const { colorTex: dabTex, normalTex: dabNormTex } = makeSurfaceDabAtlas();
+    const ribbonTex = makeRibbonBrushTexture();
+    const waterBrushTex = makeGouacheWaterTex();
+    const petalTex = makePetalTexture();
+
+    // ------------------------------------------------------------------ Shared Uniforms & 12-Bone Hydrodynamic Spine
+    const KOI_LEN = 2.55;
+    const ORBIT_R = 1.72;
+    const LANTERN_1 = new THREE.Vector3(-2.35, 0.22, 1.75);
+    const LANTERN_2 = new THREE.Vector3(2.25, 0.22, -1.75);
+
+    const sharedU = {
+      uTime: { value: 0 },
+      uDusk: { value: 1.0 },
+      uSunDir: { value: new THREE.Vector3(0.34, 0.18, 0.42).normalize() },
+      uLantern1: { value: LANTERN_1 },
+      uLantern2: { value: LANTERN_2 },
+      uGlow: { value: 1.50 },
+      uExplode: { value: 0.0 },
+      uBuild: { value: 1.0 },
+      uSmearAlpha: { value: 1.0 },
+      uPetalAlpha: { value: 1.0 },
+      uBoilAmp: { value: 0.058 },
+      uPulsePhase: { value: 0.0 },
+      uMicroSnap: { value: 0.0 },
+      uPropBuild: { value: 1.0 },
+      uPropExplode: { value: 0.0 },
+      uResolution: { value: new THREE.Vector2(1024, 1024) },
+    };
+
+    function evalSpinePointJS(s, fishId, t) {
+      const u = t / DURATION;
+      const orbitAngle = u * Math.PI * 2 + fishId * Math.PI;
+      const theta = orbitAngle - (s - 0.35) * (KOI_LEN / ORBIT_R);
+      const sC = Math.min(Math.max(0, s), 1.0);
+      const tailDamp = Math.exp(-Math.max(0, s - 1.0) * 1.45);
+      const amp = (0.03 + 0.34 * Math.pow(sC, 1.65)) * tailDamp;
+      const swimPhase = s * 5.2 - u * Math.PI * 6.0 + fishId * 1.9;
+      const lat = amp * Math.sin(swimPhase);
+      const rad = ORBIT_R + lat;
+      const baseY = -0.18 + 0.08 * Math.sin(u * Math.PI * 2.0 + fishId * Math.PI);
+      const y = baseY + 0.045 * Math.sin(u * Math.PI * 4.0 + s * 3.2 + fishId * 2.1);
+      return new THREE.Vector3(Math.cos(theta) * rad, y, Math.sin(theta) * rad);
+    }
+
+    function evalSpineFrameJS(s, fishId, t) {
+      const c = evalSpinePointJS(s, fishId, t);
+      const cAhead = evalSpinePointJS(s - 0.02, fishId, t);
+      const cBehind = evalSpinePointJS(s + 0.02, fishId, t);
+      const F = cAhead.sub(cBehind).normalize();
+      const u = t / DURATION;
+      const roll = 0.16 + 0.10 * Math.cos(s * 5.2 - u * Math.PI * 6.0 + fishId * 1.9);
+      const upRef = new THREE.Vector3(Math.sin(roll) * 0.35, Math.cos(roll), 0).normalize();
+      const R = new THREE.Vector3().crossVectors(F, upRef).normalize();
+      const U = new THREE.Vector3().crossVectors(R, F).normalize();
+      return { c, F, R, U };
+    }
+
+    const GLSL_SPINE_CHUNK = `
+      const float KOI_LEN = 2.55;
+      const float ORBIT_R = 1.72;
+      const float DURATION = 16.0;
+
+      vec3 evalSpinePoint(float s, float fishId, float t) {
+        float u = t / DURATION;
+        float orbitAngle = u * 6.2831853 + fishId * 3.14159265;
+        float theta = orbitAngle - (s - 0.35) * (KOI_LEN / ORBIT_R);
+        float sC = clamp(s, 0.0, 1.0);
+        float tailDamp = exp(-max(0.0, s - 1.0) * 1.45);
+        float amp = (0.03 + 0.34 * pow(sC, 1.65)) * tailDamp;
+        float swimPhase = s * 5.2 - u * 18.8495559 + fishId * 1.9;
+        float lat = amp * sin(swimPhase);
+        float rad = ORBIT_R + lat;
+        float baseY = -0.18 + 0.08 * sin(u * 6.2831853 + fishId * 3.14159265);
+        float y = baseY + 0.045 * sin(u * 12.5663706 + s * 3.2 + fishId * 2.1);
+        return vec3(cos(theta) * rad, y, sin(theta) * rad);
+      }
+
+      void evalSpineFrame(float s, float fishId, float t, out vec3 c, out vec3 F, out vec3 R, out vec3 U) {
+        c = evalSpinePoint(s, fishId, t);
+        vec3 cAhead = evalSpinePoint(s - 0.02, fishId, t);
+        vec3 cBehind = evalSpinePoint(s + 0.02, fishId, t);
+        F = normalize(cAhead - cBehind);
+        float u = t / DURATION;
+        float roll = 0.16 + 0.10 * cos(s * 5.2 - u * 18.8495559 + fishId * 1.9);
+        vec3 upRef = normalize(vec3(sin(roll) * 0.35, cos(roll), 0.0));
+        R = normalize(cross(F, upRef));
+        U = normalize(cross(R, F));
+      }
+    `;
+
+    function koiBodyRadii(s) {
+      if (s <= 0.001) return { rx: 0.015, ry: 0.015 };
+      if (s < 0.28) {
+        const k = Math.pow(s / 0.28, 0.58);
+        return { rx: 0.015 + 0.365 * k, ry: 0.015 + 0.315 * k };
+      }
+      const k = (s - 0.28) / 0.72;
+      const taper = Math.pow(1.0 - k, 1.38);
+      return { rx: 0.032 + 0.348 * taper, ry: 0.045 + 0.285 * taper };
+    }
+
+    function buildKoiRestMesh() {
+      const verts = [];
+      const indices = [];
+
+      const nRings = 22, nRad = 14;
+      for (let i = 0; i <= nRings; i++) {
+        const s = (i / nRings) * 0.86;
+        const { rx, ry } = koiBodyRadii(s);
+        const { rx: rxN } = koiBodyRadii(Math.min(0.86, s + 0.02));
+        const drds = (rxN - rx) / 0.02;
+        for (let j = 0; j < nRad; j++) {
+          const ang = (j / nRad) * Math.PI * 2;
+          const ca = Math.cos(ang), sa = Math.sin(ang);
+          const lx = ca * rx;
+          const ly = sa * ry * (sa > 0 ? 1.08 : 0.88);
+          const n = new THREE.Vector3(ca / Math.max(rx, 0.02), sa / Math.max(ry, 0.02), drds * 0.45).normalize();
+          verts.push({ s, lx, ly, nx: n.x, ny: n.y, nz: n.z, tx: 0, ty: 0, tz: -1, part: 'body' });
+        }
+      }
+      for (let i = 0; i < nRings; i++) {
+        for (let j = 0; j < nRad; j++) {
+          const a = i * nRad + j;
+          const b = i * nRad + ((j + 1) % nRad);
+          const c = (i + 1) * nRad + j;
+          const d = (i + 1) * nRad + ((j + 1) % nRad);
+          indices.push(a, c, b, b, c, d);
+        }
+      }
+
+      function addFinGrid(nU, nV, evalFn, partName) {
+        const base = verts.length;
+        for (let i = 0; i <= nU; i++) {
+          for (let j = 0; j <= nV; j++) {
+            verts.push({ ...evalFn(i / nU, j / nV), part: partName });
+          }
+        }
+        const stride = nV + 1;
+        for (let i = 0; i < nU; i++) {
+          for (let j = 0; j < nV; j++) {
+            const a = base + i * stride + j;
+            const b = a + 1;
+            const c = a + stride;
+            const d = c + 1;
+            indices.push(a, c, b, b, c, d);
+          }
+        }
+      }
+
+      addFinGrid(6, 8, (u, v) => {
+        const vSym = v * 2 - 1;
+        const fork = 1.0 - 0.38 * Math.pow(1.0 - Math.abs(vSym), 1.6) * u;
+        const s = 0.82 + u * 0.34 * fork;
+        const spread = 0.06 + u * 0.46;
+        return { s, lx: Math.sin(u * 2.2) * 0.03 * vSym, ly: vSym * spread, nx: 1, ny: 0, nz: 0, tx: 0, ty: vSym * 0.4, tz: -1 };
+      }, 'tail');
+
+      for (const side of [-1, 1]) {
+        addFinGrid(5, 5, (u, v) => {
+          const s = 0.24 + v * 0.20 + u * 0.14;
+          const reach = 0.24 + u * 0.56 * Math.sin(0.35 + v * 2.2);
+          return { s, lx: side * reach, ly: -0.14 - u * 0.08 + Math.sin(v * Math.PI) * 0.04, nx: side * 0.2, ny: 0.96, nz: 0.1, tx: side * 0.8, ty: 0, tz: -0.6 };
+        }, 'pectoral');
+      }
+
+      addFinGrid(6, 3, (u, v) => {
+        const s = 0.32 + u * 0.34;
+        const h = (0.04 + 0.24 * Math.sin(u * Math.PI)) * v;
+        const { ry } = koiBodyRadii(s);
+        return { s, lx: 0.0, ly: ry * 0.96 + h, nx: 1, ny: 0.15, nz: 0, tx: 0, ty: 0.3, tz: -1 };
+      }, 'dorsal');
+
+      return { verts, indices };
+    }
+
+    const koiRest = buildKoiRestMesh();
+
+    // ------------------------------------------------------------------ Living Painted Scene + Glowing 12-Bone Spine Rig
+    const paintScene = new THREE.Scene();
+
+    const spineGroup = new THREE.Group();
+    paintScene.add(spineGroup);
+
+    const glowingKoiSpines = [];
+    const N_BONES = 12;
+    const boneJointGeo = new THREE.SphereGeometry(0.082, 12, 8);
+    const boneLinkGeo = new THREE.CylinderGeometry(0.026, 0.036, 1.0, 8);
+    const ribRingGeo = new THREE.TorusGeometry(1.0, 0.016, 6, 18);
+
+    const jointMat = new THREE.MeshBasicMaterial({ color: '#7dd3fc', transparent: true, opacity: 0.0, depthWrite: false });
+    const linkMat = new THREE.MeshBasicMaterial({ color: '#fde047', transparent: true, opacity: 0.0, depthWrite: false });
+    const ribMat = new THREE.MeshBasicMaterial({ color: '#38bdf8', transparent: true, opacity: 0.0, depthWrite: false });
+
+    const RIB_STATIONS = [0.16, 0.28, 0.42, 0.56, 0.70, 0.82];
+
+    for (let f = 0; f < 2; f++) {
+      const joints = [], links = [], ribs = [];
+      for (let b = 0; b < N_BONES; b++) {
+        const jm = new THREE.Mesh(boneJointGeo, jointMat);
+        spineGroup.add(jm);
+        joints.push(jm);
+        if (b < N_BONES - 1) {
+          const lm = new THREE.Mesh(boneLinkGeo, linkMat);
+          spineGroup.add(lm);
+          links.push(lm);
+        }
+      }
+      for (const sVal of RIB_STATIONS) {
+        const rm = new THREE.Mesh(ribRingGeo, ribMat);
+        spineGroup.add(rm);
+        ribs.push({ mesh: rm, s: sVal });
+      }
+      glowingKoiSpines.push({ fishId: f, joints, links, ribs });
+    }
+
+    const upVec = new THREE.Vector3(0, 1, 0);
+    const basisMat = new THREE.Matrix4();
+
+    function updateGlowingSpines(t, spineVis) {
+      spineGroup.visible = spineVis > 0.01;
+      if (!spineGroup.visible) return;
+      jointMat.opacity = spineVis * 0.96;
+      linkMat.opacity = spineVis * 0.92;
+      ribMat.opacity = spineVis * 0.44;
+
+      for (const rig of glowingKoiSpines) {
+        const { fishId, joints, links, ribs } = rig;
+        const pts = [];
+        for (let b = 0; b < N_BONES; b++) {
+          const s = (b / (N_BONES - 1)) * 0.98;
+          const p = evalSpinePointJS(s, fishId, t);
+          joints[b].position.copy(p);
+          joints[b].scale.setScalar(b === 0 ? 1.25 : (1.0 - (b / N_BONES) * 0.42));
+          pts.push(p);
+        }
+        for (let b = 0; b < N_BONES - 1; b++) {
+          const p0 = pts[b], p1 = pts[b + 1];
+          const mid = p0.clone().add(p1).multiplyScalar(0.5);
+          const dir = p1.clone().sub(p0);
+          const len = dir.length();
+          links[b].position.copy(mid);
+          links[b].scale.set(1, len, 1);
+          links[b].quaternion.setFromUnitVectors(upVec, dir.normalize());
+        }
+        for (const rib of ribs) {
+          const fr = evalSpineFrameJS(rib.s, fishId, t);
+          const { rx, ry } = koiBodyRadii(rib.s);
+          rib.mesh.position.copy(fr.c);
+          basisMat.makeBasis(fr.R, fr.U, fr.F);
+          rib.mesh.quaternion.setFromRotationMatrix(basisMat);
+          rib.mesh.scale.set(rx * 0.92, ry * 0.92, 1.0);
+        }
+      }
+    }
+
+    // ------------------------------------------------------------------ 5,608 Skinned Koi 3D Brushstrokes
+    function koiPigment(fishId, s, lx, ly, part) {
+      if (fishId === 0) {
+        if (part !== 'body') return { col: s > 0.98 ? '#fff6e8' : '#f7e4cf', sh: '#7e6478', spec: 0.34 };
+        const patch1 = Math.exp(-(((s - 0.14) / 0.10) ** 2 + (lx / 0.24) ** 2)) * (ly > -0.02 ? 1 : 0.2);
+        const patch2 = Math.exp(-(((s - 0.44) / 0.15) ** 2 + ((lx - 0.06) / 0.32) ** 2)) * (ly > -0.06 ? 1 : 0.2);
+        const patch3 = Math.exp(-(((s - 0.72) / 0.11) ** 2 + ((lx + 0.05) / 0.22) ** 2)) * (ly > -0.04 ? 1 : 0.2);
+        const redAmt = Math.max(patch1, patch2, patch3);
+        const sumiAmt = Math.exp(-(((s - 0.30) / 0.065) ** 2 + ((lx + 0.16) / 0.14) ** 2)) * (ly > 0.02 ? 1 : 0);
+        if (sumiAmt > 0.48) return { col: '#2c2530', sh: '#13101d', spec: 0.38 };
+        if (redAmt > 0.36) return { col: redAmt > 0.65 ? '#e4422a' : '#d63622', sh: '#5e1a2e', spec: 0.42 };
+        return { col: ly < -0.08 ? '#efe2ce' : '#faf2e4', sh: '#686e86', spec: 0.34 };
+      } else {
+        if (part !== 'body') return { col: s > 0.98 ? '#fff8e2' : '#fbe39e', sh: '#7c5c52', spec: 0.40 };
+        const goldBand = 0.5 + 0.5 * Math.sin(s * 7.5 + lx * 3.0);
+        if (ly > -0.04) return { col: goldBand > 0.45 ? '#f4bc3c' : '#e6a328', sh: '#6c4428', spec: 0.52 };
+        return { col: '#faf0d4', sh: '#786c68', spec: 0.36 };
+      }
+    }
+
+    const koiDabs = [];
+    const triAreas = [];
+    let totalTriArea = 0;
+    const pA = new THREE.Vector3(), pB = new THREE.Vector3(), pC = new THREE.Vector3();
+    for (let i = 0; i < koiRest.indices.length; i += 3) {
+      const va = koiRest.verts[koiRest.indices[i]];
+      const vb = koiRest.verts[koiRest.indices[i + 1]];
+      const vc = koiRest.verts[koiRest.indices[i + 2]];
+      pA.set(va.lx, va.ly, -va.s * KOI_LEN);
+      pB.set(vb.lx, vb.ly, -vb.s * KOI_LEN);
+      pC.set(vc.lx, vc.ly, -vc.s * KOI_LEN);
+      totalTriArea += pB.clone().sub(pA).cross(pC.clone().sub(pA)).length() * 0.5;
+      triAreas.push(totalTriArea);
+    }
+
+    function pickTriangle() {
+      const target = rng() * totalTriArea;
+      let lo = 0, hi = triAreas.length - 1;
+      while (lo < hi) {
+        const mid = (lo + hi) >> 1;
+        if (triAreas[mid] < target) lo = mid + 1;
+        else hi = mid;
+      }
+      return lo * 3;
+    }
+
+    for (let fishId = 0; fishId < 2; fishId++) {
+      for (let pass = 0; pass < 2; pass++) {
+        const count = pass === 0 ? 1550 : 1250;
+        const layer = pass === 0 ? 0.0 : 0.5;
+        for (let k = 0; k < count; k++) {
+          const triIdx = pickTriangle();
+          const va = koiRest.verts[koiRest.indices[triIdx]];
+          const vb = koiRest.verts[koiRest.indices[triIdx + 1]];
+          const vc = koiRest.verts[koiRest.indices[triIdx + 2]];
+          let r1 = rng(), r2 = rng();
+          if (r1 + r2 > 1) { r1 = 1 - r1; r2 = 1 - r2; }
+          const w0 = 1 - r1 - r2, w1 = r1, w2 = r2;
+
+          const s = va.s * w0 + vb.s * w1 + vc.s * w2;
+          const lx = va.lx * w0 + vb.lx * w1 + vc.lx * w2;
+          const ly = va.ly * w0 + vb.ly * w1 + vc.ly * w2;
+          const n = new THREE.Vector3(va.nx * w0 + vb.nx * w1 + vc.nx * w2, va.ny * w0 + vb.ny * w1 + vc.ny * w2, va.nz * w0 + vb.nz * w1 + vc.nz * w2).normalize();
+          const tVec = new THREE.Vector3(va.tx * w0 + vb.tx * w1 + vc.tx * w2, va.ty * w0 + vb.ty * w1 + vc.ty * w2, va.tz * w0 + vb.tz * w1 + vc.tz * w2).normalize();
+
+          const isFin = va.part !== 'body';
+          const nOff = (pass === 0 ? -0.018 : 0.008) + ((k % 13) - 6) * 0.0009;
+          const pig = koiPigment(fishId, s, lx, ly, va.part);
+          const szMult = pass === 0 ? 1.62 : 0.96;
+          const baseW = isFin ? 0.16 : 0.175;
+          const baseH = isFin ? 0.088 : 0.102;
+
+          koiDabs.push({
+            s, lx: lx + n.x * nOff, ly: ly + n.y * nOff, n, tVec,
+            w: baseW * szMult * (0.88 + rng() * 0.24),
+            h: baseH * szMult * (0.88 + rng() * 0.24),
+            tile: Math.floor(rng() * 4), layer, fishId,
+            col: new THREE.Color(pig.col), sh: new THREE.Color(pig.sh),
+            spec: pig.spec, seed: rng() * 6.283,
+          });
+        }
+      }
+
+      for (const side of [-1, 1]) {
+        const es = 0.115, elx = side * 0.255, ely = 0.065;
+        const en = new THREE.Vector3(side * 0.85, 0.35, 0.38).normalize();
+        const et = new THREE.Vector3(0, 0, -1);
+        koiDabs.push({ s: es, lx: elx + side * 0.015, ly: ely, n: en, tVec: et, w: 0.105, h: 0.165, tile: 0, layer: 0.5, fishId, col: new THREE.Color('#18121c'), sh: new THREE.Color('#0a0810'), spec: 0.9, seed: 1.0 });
+        koiDabs.push({ s: es - 0.01, lx: elx + side * 0.032, ly: ely + 0.018, n: en, tVec: et, w: 0.036, h: 0.056, tile: 0, layer: 1.0, fishId, col: new THREE.Color('#ffffff'), sh: new THREE.Color('#f0f4ff'), spec: 0.0, seed: 2.0 });
+      }
+    }
+
+    const dabBase = new THREE.PlaneGeometry(1, 1);
+    const koiGeo = new THREE.InstancedBufferGeometry();
+    koiGeo.index = dabBase.index;
+    koiGeo.attributes.position = dabBase.attributes.position;
+    koiGeo.attributes.uv = dabBase.attributes.uv;
+
+    const N_KOI = koiDabs.length;
+    const kBind = new Float32Array(N_KOI * 4), kNorm = new Float32Array(N_KOI * 3), kTang = new Float32Array(N_KOI * 3);
+    const kSize = new Float32Array(N_KOI * 4), kCol = new Float32Array(N_KOI * 3), kSh = new Float32Array(N_KOI * 3), kMeta = new Float32Array(N_KOI * 2);
+
+    for (let i = 0; i < N_KOI; i++) {
+      const d = koiDabs[i];
+      kBind[i * 4 + 0] = d.s; kBind[i * 4 + 1] = d.lx; kBind[i * 4 + 2] = d.ly; kBind[i * 4 + 3] = d.fishId;
+      kNorm[i * 3 + 0] = d.n.x; kNorm[i * 3 + 1] = d.n.y; kNorm[i * 3 + 2] = d.n.z;
+      kTang[i * 3 + 0] = d.tVec.x; kTang[i * 3 + 1] = d.tVec.y; kTang[i * 3 + 2] = d.tVec.z;
+      kSize[i * 4 + 0] = d.w; kSize[i * 4 + 1] = d.h; kSize[i * 4 + 2] = d.tile; kSize[i * 4 + 3] = d.layer;
+      kCol[i * 3 + 0] = d.col.r; kCol[i * 3 + 1] = d.col.g; kCol[i * 3 + 2] = d.col.b;
+      kSh[i * 3 + 0] = d.sh.r; kSh[i * 3 + 1] = d.sh.g; kSh[i * 3 + 2] = d.sh.b;
+      kMeta[i * 2 + 0] = d.spec; kMeta[i * 2 + 1] = d.seed;
+    }
+    koiGeo.setAttribute('aBind', new THREE.InstancedBufferAttribute(kBind, 4));
+    koiGeo.setAttribute('aNorm', new THREE.InstancedBufferAttribute(kNorm, 3));
+    koiGeo.setAttribute('aTang', new THREE.InstancedBufferAttribute(kTang, 3));
+    koiGeo.setAttribute('aSize', new THREE.InstancedBufferAttribute(kSize, 4));
+    koiGeo.setAttribute('aColor', new THREE.InstancedBufferAttribute(kCol, 3));
+    koiGeo.setAttribute('aShadow', new THREE.InstancedBufferAttribute(kSh, 3));
+    koiGeo.setAttribute('aMeta', new THREE.InstancedBufferAttribute(kMeta, 2));
+
+    const koiMat = new THREE.ShaderMaterial({
+      uniforms: {
+        uTex: { value: dabTex },
+        uNormTex: { value: dabNormTex },
+        uTime: sharedU.uTime,
+        uDusk: sharedU.uDusk,
+        uSunDir: sharedU.uSunDir,
+        uLantern1: sharedU.uLantern1,
+        uLantern2: sharedU.uLantern2,
+        uGlow: sharedU.uGlow,
+        uExplode: sharedU.uExplode,
+        uBuild: sharedU.uBuild,
+        uBoilAmp: sharedU.uBoilAmp,
+        uMicroSnap: sharedU.uMicroSnap,
+      },
+      side: THREE.DoubleSide,
+      vertexShader: `
+        attribute vec4 aBind;
+        attribute vec3 aNorm;
+        attribute vec3 aTang;
+        attribute vec4 aSize;
+        attribute vec3 aColor;
+        attribute vec3 aShadow;
+        attribute vec2 aMeta;
+
+        uniform float uTime;
+        uniform float uExplode;
+        uniform float uBuild;
+        uniform float uBoilAmp;
+        uniform float uMicroSnap;
+
+        varying vec2 vUv;
+        varying vec3 vNormal;
+        varying vec3 vTang;
+        varying vec3 vBitang;
+        varying vec3 vWorldPos;
+        varying vec3 vColor;
+        varying vec3 vShadow;
+        varying float vLayer;
+        varying float vSpec;
+
+        ${GLSL_SPINE_CHUNK}
+
+        void main() {
+          vec3 c, F, R, U;
+          evalSpineFrame(aBind.x, aBind.w, uTime, c, F, R, U);
+
+          vec3 center = c + R * aBind.y + U * aBind.z;
+          vec3 N = normalize(R * aNorm.x + U * aNorm.y + F * aNorm.z);
+          vec3 T = normalize(R * aTang.x + U * aTang.y + F * aTang.z);
+          vec3 B = normalize(cross(N, T));
+          T = normalize(cross(B, N));
+
+          float layerDelay = aSize.w * 0.24;
+          float strokeOrder = clamp(aBind.x * 0.72 + layerDelay + fract(aMeta.y * 3.17) * 0.08, 0.0, 1.0);
+          float buildWindow = clamp((uBuild * 1.32 - strokeOrder) / 0.26, 0.0, 1.0);
+          float buildScale = buildWindow * buildWindow * (3.0 - 2.0 * buildWindow);
+          buildScale += sin(buildWindow * 3.14159) * 0.16 * step(0.01, buildWindow) * step(buildWindow, 0.99);
+
+          float expRand = 0.58 + 0.72 * fract(aMeta.y * 1.91);
+          float layerBoost = 1.0 + aSize.w * 0.45;
+          vec3 explodeOffset = (N * 0.68 + U * 0.22 * (fract(aMeta.y * 4.3) - 0.3)) * (uExplode * expRand * layerBoost);
+          vec3 buildOffset = N * ((1.0 - buildWindow) * 0.34 * step(0.001, uBuild));
+          vec3 snapOffset = N * (uMicroSnap * (0.14 + 0.14 * fract(aMeta.y * 2.71)));
+          center += explodeOffset + buildOffset + snapOffset;
+
+          float boilTick = floor(uTime * 12.0);
+          float boilAng = sin(boilTick * 1.7 + aMeta.y * 5.3) * uBoilAmp + (uExplode * 0.38 + uMicroSnap * 0.22) * sin(aMeta.y * 7.1);
+          float ca = cos(boilAng), sa = sin(boilAng);
+          vec3 rotT = T * ca + B * sa;
+          vec3 rotB = -T * sa + B * ca;
+
+          vec3 V = normalize(cameraPosition - center);
+          float grazing = smoothstep(0.42, 0.94, 1.0 - abs(dot(N, V)));
+          vec3 camRight = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]);
+          vec3 camUp    = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
+          vec3 finT = normalize(mix(rotT, camRight, 0.36 * grazing));
+          vec3 finB = normalize(mix(rotB, camUp,    0.36 * grazing));
+
+          float strokeScale = buildScale * mix(1.0, 0.84, uExplode);
+          vec3 wp = center + finT * (position.x * aSize.x * strokeScale) + finB * (position.y * aSize.y * strokeScale);
+
+          vWorldPos = wp; vNormal = N; vTang = finT; vBitang = finB;
+          vColor = aColor; vShadow = aShadow; vLayer = aSize.w; vSpec = aMeta.x;
+          float tile = aSize.z;
+          vUv = uv * 0.5 + vec2(mod(tile, 2.0) * 0.5, floor(tile * 0.5) * 0.5);
+          gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0);
+        }
+      `,
+      fragmentShader: `
+        uniform sampler2D uTex;
+        uniform sampler2D uNormTex;
+        uniform float uDusk;
+        uniform vec3 uSunDir;
+        uniform vec3 uLantern1;
+        uniform vec3 uLantern2;
+        uniform float uGlow;
+
+        varying vec2 vUv;
+        varying vec3 vNormal;
+        varying vec3 vTang;
+        varying vec3 vBitang;
+        varying vec3 vWorldPos;
+        varying vec3 vColor;
+        varying vec3 vShadow;
+        varying float vLayer;
+        varying float vSpec;
+
+        void main() {
+          vec4 tex = texture2D(uTex, vUv);
+          float cut = vLayer < 0.25 ? 0.34 : 0.46;
+          if (tex.a < cut) discard;
+
+          if (vLayer > 0.85) {
+            gl_FragColor = vec4(vColor * 1.15, 1.0);
+            return;
+          }
+
+          vec3 N = normalize(vNormal);
+          vec3 T = normalize(vTang);
+          vec3 B = normalize(vBitang);
+          vec3 L = normalize(uSunDir);
+          vec3 V = normalize(cameraPosition - vWorldPos);
+
+          vec3 nm = texture2D(uNormTex, vUv).rgb * 2.0 - 1.0;
+          vec3 N_bristle = normalize(N + (T * nm.x + B * nm.y) * 0.16);
+
+          float ndl = dot(N, L) + (tex.r - 0.5) * 0.10;
+          float lit = smoothstep(-0.24, 0.40, ndl);
+          float hi  = smoothstep(0.48, 0.85, ndl);
+
+          vec3 warmSun = mix(vec3(1.06, 1.02, 0.92), vec3(1.10, 0.78, 0.64), uDusk);
+          vec3 duskTint = mix(vec3(1.0), vec3(0.68, 0.68, 0.88), uDusk);
+          vec3 shCol = mix(vShadow, vShadow * vec3(0.64, 0.68, 0.96) + vec3(0.04, 0.04, 0.09), uDusk);
+          vec3 baseCol = vColor * (0.94 + 0.10 * tex.r);
+
+          vec3 col = mix(shCol, baseCol * warmSun * duskTint, lit);
+          col += baseCol * warmSun * hi * 0.15 * (1.0 - 0.45 * uDusk);
+
+          vec3 H_sun = normalize(L + V);
+          float specSun = pow(max(dot(N_bristle, H_sun), 0.0), 12.0) * smoothstep(0.0, 0.4, dot(N, L));
+          col += mix(vec3(1.0, 0.96, 0.88), vec3(1.0, 0.74, 0.56), uDusk) * specSun * vSpec * 0.45;
+
+          float fres = pow(1.0 - max(dot(N, V), 0.0), 3.0);
+          col += mix(vec3(0.42, 0.82, 0.86), vec3(0.38, 0.54, 0.96), uDusk) * fres * 0.28;
+
+          vec3 to1 = uLantern1 - vWorldPos; float d1 = length(to1);
+          vec3 to2 = uLantern2 - vWorldPos; float d2 = length(to2);
+          float att1 = exp(-d1 * d1 * 0.22) * (0.48 + 0.52 * max(dot(N, to1 / max(d1, 0.001)), 0.0));
+          float att2 = exp(-d2 * d2 * 0.22) * (0.48 + 0.52 * max(dot(N, to2 / max(d2, 0.001)), 0.0));
+          col += vec3(1.0, 0.74, 0.34) * (att1 + att2) * 0.58 * uGlow;
+
+          float baseLum = dot(vColor, vec3(0.299, 0.587, 0.114));
+          if (baseLum < 0.14) col = mix(col, vColor * (0.65 + 0.5 * lit), 0.75);
+
+          col = min(col, vec3(0.93));
+          gl_FragColor = vec4(col, 1.0);
+        }
+      `,
+    });
+    const koiMesh = new THREE.Mesh(koiGeo, koiMat);
+    koiMesh.frustumCulled = false;
+    paintScene.add(koiMesh);
+
+    // ------------------------------------------------------------------ Trailing 3D Motion-Smear & Water-Wake Ribbons
+    const smearSpecs = [];
+    for (let f = 0; f < 2; f++) {
+      const colMain = f === 0 ? '#f8d2c6' : '#ffe6a4';
+      const colFoam = '#d8f6f4';
+      smearSpecs.push({ fishId: f, s0: 0.92, s1: 2.22, lx: 0.0, ly: 0.06, w0: 0.18, w1: 0.03, col: colMain, alpha: 0.72 });
+      smearSpecs.push({ fishId: f, s0: 0.96, s1: 2.05, lx: 0.08, ly: -0.04, w0: 0.13, w1: 0.02, col: colFoam, alpha: 0.62 });
+      smearSpecs.push({ fishId: f, s0: 0.96, s1: 1.92, lx: -0.09, ly: 0.10, w0: 0.11, w1: 0.02, col: colFoam, alpha: 0.55 });
+      smearSpecs.push({ fishId: f, s0: 0.38, s1: 1.32, lx: 0.56, ly: -0.06, w0: 0.09, w1: 0.015, col: colFoam, alpha: 0.52 });
+      smearSpecs.push({ fishId: f, s0: 0.38, s1: 1.32, lx: -0.56, ly: -0.06, w0: 0.09, w1: 0.015, col: colFoam, alpha: 0.52 });
+    }
+
+    const smBind = [], smSide = [], smUv = [], smCol = [], smIdx = [];
+    let smVert = 0;
+    const SM_SEGS = 42;
+    for (const sp of smearSpecs) {
+      const c = new THREE.Color(sp.col);
+      for (let i = 0; i <= SM_SEGS; i++) {
+        const u = i / SM_SEGS;
+        const s = sp.s0 + u * (sp.s1 - sp.s0);
+        const w = (sp.w0 * (1 - u) + sp.w1 * u) * Math.sin(0.15 + u * 2.8);
+        for (const sgn of [-1, 1]) {
+          smBind.push(s, sp.lx * (1.0 + u * 0.35), sp.ly, sp.fishId);
+          smSide.push(sgn * w, sp.alpha * (1.0 - u * 0.75));
+          smUv.push(u, sgn * 0.5 + 0.5);
+          smCol.push(c.r, c.g, c.b);
+        }
+        if (i < SM_SEGS) {
+          const a = smVert + i * 2;
+          smIdx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+        }
+      }
+      smVert += (SM_SEGS + 1) * 2;
+    }
+    const smearGeo = new THREE.BufferGeometry();
+    smearGeo.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(smVert * 3), 3));
+    smearGeo.setAttribute('aBind', new THREE.Float32BufferAttribute(smBind, 4));
+    smearGeo.setAttribute('aSide', new THREE.Float32BufferAttribute(smSide, 2));
+    smearGeo.setAttribute('uv', new THREE.Float32BufferAttribute(smUv, 2));
+    smearGeo.setAttribute('aColor', new THREE.Float32BufferAttribute(smCol, 3));
+    smearGeo.setIndex(smIdx);
+
+    const smearMat = new THREE.ShaderMaterial({
+      uniforms: { uTex: { value: ribbonTex }, uTime: sharedU.uTime, uDusk: sharedU.uDusk, uGlow: sharedU.uGlow, uSmearAlpha: sharedU.uSmearAlpha },
+      transparent: true, depthWrite: false, side: THREE.DoubleSide,
+      vertexShader: `
+        attribute vec4 aBind; attribute vec2 aSide; attribute vec3 aColor;
+        uniform float uTime;
+        varying vec2 vUv; varying vec3 vColor; varying float vAlpha;
+        ${GLSL_SPINE_CHUNK}
+        void main() {
+          vUv = uv; vColor = aColor; vAlpha = aSide.y;
+          vec3 c, F, R, U;
+          evalSpineFrame(aBind.x, aBind.w, uTime, c, F, R, U);
+          vec3 center = c + R * aBind.y + U * aBind.z;
+          vec3 viewDir = normalize(cameraPosition - center);
+          vec3 perp = normalize(cross(viewDir, F));
+          gl_Position = projectionMatrix * viewMatrix * vec4(center + perp * aSide.x, 1.0);
+        }
+      `,
+      fragmentShader: `
+        uniform sampler2D uTex; uniform float uDusk; uniform float uGlow; uniform float uSmearAlpha;
+        varying vec2 vUv; varying vec3 vColor; varying float vAlpha;
+        void main() {
+          vec4 t = texture2D(uTex, vUv);
+          float reveal = smoothstep(vUv.x - 0.12, vUv.x + 0.08, uSmearAlpha * 1.12);
+          float a = t.a * vAlpha * reveal * uSmearAlpha;
+          if (a < 0.04) discard;
+          vec3 col = mix(vColor, vColor * vec3(0.88, 0.72, 0.92) + vec3(0.18, 0.12, 0.05) * uGlow, uDusk);
+          gl_FragColor = vec4(col, a);
+        }
+      `,
+    });
+    const smearMesh = new THREE.Mesh(smearGeo, smearMat);
+    smearMesh.frustumCulled = false;
+    paintScene.add(smearMesh);
+
+    // ------------------------------------------------------------------ Painterly Pond Water + 1,211 Lotus & Lantern Strokes
+    const waterGeo = new THREE.PlaneGeometry(34, 34, 28, 28);
+    waterGeo.rotateX(-Math.PI / 2);
+
+    const pondMat = new THREE.ShaderMaterial({
+      uniforms: {
+        uTime: sharedU.uTime,
+        uDusk: sharedU.uDusk,
+        uLantern1: sharedU.uLantern1,
+        uLantern2: sharedU.uLantern2,
+        uGlow: sharedU.uGlow,
+        uPulsePhase: sharedU.uPulsePhase,
+        uBrushTex: { value: waterBrushTex },
+      },
+      vertexShader: `
+        varying vec3 vWorldPos;
+        void main() {
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          vWorldPos = wp.xyz;
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: `
+        uniform float uTime;
+        uniform float uDusk;
+        uniform vec3 uLantern1;
+        uniform vec3 uLantern2;
+        uniform float uGlow;
+        uniform float uPulsePhase;
+        uniform sampler2D uBrushTex;
+        varying vec3 vWorldPos;
+        void main() {
+          vec2 p = vWorldPos.xz;
+          float r = length(p);
+          float b1 = texture2D(uBrushTex, p * 0.22 + vec2(uTime * 0.025, -uTime * 0.015)).r;
+          float b2 = texture2D(uBrushTex, p * 0.42 - vec2(uTime * 0.018, uTime * 0.022)).r;
+
+          vec3 dayDeep = vec3(0.08, 0.30, 0.40);
+          vec3 dayMid  = vec3(0.18, 0.54, 0.58);
+          vec3 duskDeep = vec3(0.05, 0.09, 0.22);
+          vec3 duskMid  = vec3(0.16, 0.20, 0.38);
+
+          vec3 col = mix(mix(dayDeep, duskDeep, uDusk), mix(dayMid, duskMid, uDusk), smoothstep(0.22, 0.80, b1 * 0.55 + b2 * 0.45));
+
+          float peb = smoothstep(0.62, 0.82, sin(p.x * 2.1 + b1 * 3.0) * cos(p.y * 1.9 + b2 * 2.5));
+          col += mix(vec3(0.10, 0.22, 0.18), vec3(0.04, 0.06, 0.14), uDusk) * peb * 0.32;
+
+          float ringWave = sin((r - 1.72) * 5.4 - uTime * 3.77 + b1 * 6.5 + b2 * 3.2) * 0.5 + 0.5;
+          float ringMask = exp(-abs(r - 1.72) * 0.48);
+          float streak = smoothstep(0.76, 0.95, ringWave * 0.55 + b2 * 0.55) * ringMask;
+          col += mix(vec3(0.72, 0.94, 0.92), vec3(0.74, 0.54, 0.68), uDusk) * streak * 0.24;
+
+          float d1 = length(p - uLantern1.xz);
+          float d2 = length(p - uLantern2.xz);
+          float shim = 0.72 + 0.28 * sin(p.x * 4.2 + p.y * 4.2 - uTime * 3.2 + b1 * 4.5);
+          col += vec3(1.0, 0.76, 0.36) * (exp(-d1 * d1 * 0.52) + exp(-d2 * d2 * 0.52)) * shim * (0.20 + 0.54 * uGlow);
+
+          if (uPulsePhase > 0.001 && uPulsePhase < 0.999) {
+            float pr = uPulsePhase * 5.8;
+            float ringDist = abs(r - pr + (b1 - 0.5) * 0.55);
+            float pulseBand = exp(-ringDist * ringDist * 7.5) * sin(uPulsePhase * 3.14159);
+            float innerEcho = exp(-pow(r - max(0.0, pr - 1.15) + (b2 - 0.5) * 0.45, 2.0) * 10.0) * sin(uPulsePhase * 3.14159) * 0.55;
+            vec3 pulseCol = mix(vec3(0.48, 0.92, 0.96), vec3(1.0, 0.84, 0.44), smoothstep(0.2, 0.85, b2));
+            col += pulseCol * (pulseBand + innerEcho) * 0.88;
+          }
+
+          float farFade = smoothstep(5.5, 14.5, r);
+          col = mix(col, mix(vec3(0.24, 0.52, 0.68), vec3(0.08, 0.10, 0.24), uDusk), farFade * 0.68);
+          gl_FragColor = vec4(col, 1.0);
+        }
+      `,
+    });
+    const pondMesh = new THREE.Mesh(waterGeo, pondMat);
+    pondMesh.position.y = -0.68;
+    paintScene.add(pondMesh);
+
+    const propDabs = [];
+    function pushPropDab(pos, norm, tang, w, h, col, sh, layer = 0.5, spec = 0.26, bobPhase = 0, buildOrder = 0.5) {
+      propDabs.push({ pos: pos.clone(), n: norm.clone().normalize(), t: tang.clone().normalize(), w, h, tile: Math.floor(rng() * 4), layer, col: new THREE.Color(col), sh: new THREE.Color(sh), spec, bobPhase, buildOrder });
+    }
+
+    const pads = [
+      { x: -2.05, z: -2.15, r: 0.82, rot: 0.5, flower: true },
+      { x: 2.35,  z: 1.95,  r: 0.86, rot: 2.1, flower: true },
+      { x: -2.85, z: -0.25, r: 0.68, rot: 1.2, flower: false },
+      { x: 0.45,  z: -2.95, r: 0.74, rot: 3.4, flower: false },
+      { x: -0.35, z: 2.85,  r: 0.72, rot: 4.8, flower: true },
+      { x: 2.95,  z: -0.15, r: 0.66, rot: 0.9, flower: false },
+    ];
+
+    for (let pi = 0; pi < pads.length; pi++) {
+      const pd = pads[pi];
+      for (let k = 0; k < 165; k++) {
+        const isPass0 = k < 95;
+        const a = pd.rot + 0.34 + rng() * (Math.PI * 2 - 0.48);
+        const rn = Math.pow(rng(), 0.50);
+        const rad = rn * pd.r * (isPass0 ? 0.88 : 0.94);
+        const wx = pd.x + Math.cos(a) * rad, wz = pd.z + Math.sin(a) * rad;
+        const col = rn > 0.76 ? '#7eb650' : (rn < 0.28 ? '#477c43' : '#5e9646');
+        const tang = isPass0 ? new THREE.Vector3(-Math.sin(a), 0, Math.cos(a)) : new THREE.Vector3(Math.cos(a), 0, Math.sin(a));
+        pushPropDab(
+          new THREE.Vector3(wx, 0.02 + (isPass0 ? -0.012 : 0.010) + (k % 9) * 0.001, wz),
+          new THREE.Vector3(Math.cos(a) * 0.08, 1.0, Math.sin(a) * 0.08), tang,
+          pd.r * (isPass0 ? 0.56 : 0.34), pd.r * (isPass0 ? 0.36 : 0.22),
+          col, '#1e423e', isPass0 ? 0.0 : 0.5, 0.26, pi * 1.3,
+          Math.min(0.36, (pi / 6) * 0.14 + rn * 0.22)
+        );
+      }
+
+      if (pd.flower) {
+        for (let ring = 0; ring < 3; ring++) {
+          const nPet = ring === 0 ? 10 : (ring === 1 ? 8 : 6);
+          const rPet = ring === 0 ? 0.20 : (ring === 1 ? 0.13 : 0.06);
+          const upTilt = ring === 0 ? 0.38 : (ring === 1 ? 0.65 : 0.85);
+          for (let p = 0; p < nPet; p++) {
+            const a = (p / nPet) * Math.PI * 2 + ring * 0.42;
+            pushPropDab(
+              new THREE.Vector3(pd.x + Math.cos(a) * rPet, 0.10 + ring * 0.065, pd.z + Math.sin(a) * rPet),
+              new THREE.Vector3(Math.cos(a) * (1.0 - upTilt * 0.5), 0.75 + upTilt * 0.25, Math.sin(a) * (1.0 - upTilt * 0.5)),
+              new THREE.Vector3(Math.cos(a), upTilt, Math.sin(a)),
+              0.24 - ring * 0.035, 0.18 - ring * 0.025,
+              ring === 0 ? '#ef8ea6' : (ring === 1 ? '#f8b4c4' : '#ffe2e8'), '#6c3456', 0.5, 0.28, pi * 1.3,
+              0.36 + ring * 0.08 + (pi / 6) * 0.04
+            );
+          }
+        }
+        pushPropDab(new THREE.Vector3(pd.x, 0.25, pd.z), new THREE.Vector3(0, 1, 0), new THREE.Vector3(1, 0, 0), 0.13, 0.13, '#ffe268', '#9a6220', 0.5, 0.4, pi * 1.3, 0.62);
+      }
+    }
+
+    const lanterns = [LANTERN_1, LANTERN_2];
+    for (let li = 0; li < lanterns.length; li++) {
+      const lp = lanterns[li];
+      for (let ix = -2; ix <= 2; ix++) {
+        for (let iz = -2; iz <= 2; iz++) {
+          pushPropDab(
+            new THREE.Vector3(lp.x + ix * 0.13, 0.05 + ((ix + iz) % 2) * 0.004, lp.z + iz * 0.13),
+            new THREE.Vector3(0, 1, 0), new THREE.Vector3(1, 0, 0),
+            0.24, 0.28, '#5a3d32', '#201826', 0.0, 0.2, li * 2.5,
+            0.64 + li * 0.05 + ((ix + iz + 4) / 8) * 0.06
+          );
+        }
+      }
+      for (let face = 0; face < 4; face++) {
+        for (let row = 0; row < 4; row++) {
+          for (let col = 0; col < 3; col++) {
+            const u = (col - 1) * 0.125;
+            const v = 0.08 + row * 0.105;
+            const pos = new THREE.Vector3(lp.x, 0.06 + v, lp.z);
+            let n, t;
+            if (face === 0) { pos.x += u; pos.z += 0.205; n = new THREE.Vector3(0, 0, 1); t = new THREE.Vector3(1, 0, 0); }
+            else if (face === 1) { pos.x += u; pos.z -= 0.205; n = new THREE.Vector3(0, 0, -1); t = new THREE.Vector3(1, 0, 0); }
+            else if (face === 2) { pos.x += 0.205; pos.z += u; n = new THREE.Vector3(1, 0, 0); t = new THREE.Vector3(0, 0, 1); }
+            else { pos.x -= 0.205; pos.z += u; n = new THREE.Vector3(-1, 0, 0); t = new THREE.Vector3(0, 0, 1); }
+            const isTopCap = row === 3;
+            pushPropDab(
+              pos, n, t, 0.20, 0.22,
+              isTopCap ? '#462c26' : (row === 1 ? '#fff6cc' : '#ffd872'), '#e89c36',
+              isTopCap ? 0.5 : 1.0, 0.2, li * 2.5,
+              0.72 + (row / 3) * 0.20 + li * 0.04
+            );
+          }
+        }
+      }
+    }
+
+    const N_PROP = propDabs.length;
+    const propGeo = new THREE.InstancedBufferGeometry();
+    propGeo.index = dabBase.index;
+    propGeo.attributes.position = dabBase.attributes.position;
+    propGeo.attributes.uv = dabBase.attributes.uv;
+    const prPos = new Float32Array(N_PROP * 3), prN = new Float32Array(N_PROP * 3), prT = new Float32Array(N_PROP * 3);
+    const prSz = new Float32Array(N_PROP * 4), prCol = new Float32Array(N_PROP * 3), prSh = new Float32Array(N_PROP * 3), prMeta = new Float32Array(N_PROP * 3);
+    for (let i = 0; i < N_PROP; i++) {
+      const d = propDabs[i];
+      prPos[i * 3 + 0] = d.pos.x; prPos[i * 3 + 1] = d.pos.y; prPos[i * 3 + 2] = d.pos.z;
+      prN[i * 3 + 0] = d.n.x; prN[i * 3 + 1] = d.n.y; prN[i * 3 + 2] = d.n.z;
+      prT[i * 3 + 0] = d.t.x; prT[i * 3 + 1] = d.t.y; prT[i * 3 + 2] = d.t.z;
+      prSz[i * 4 + 0] = d.w; prSz[i * 4 + 1] = d.h; prSz[i * 4 + 2] = d.tile; prSz[i * 4 + 3] = d.layer;
+      prCol[i * 3 + 0] = d.col.r; prCol[i * 3 + 1] = d.col.g; prCol[i * 3 + 2] = d.col.b;
+      prSh[i * 3 + 0] = d.sh.r; prSh[i * 3 + 1] = d.sh.g; prSh[i * 3 + 2] = d.sh.b;
+      prMeta[i * 3 + 0] = d.spec; prMeta[i * 3 + 1] = d.bobPhase; prMeta[i * 3 + 2] = d.buildOrder;
+    }
+    propGeo.setAttribute('aPos', new THREE.InstancedBufferAttribute(prPos, 3));
+    propGeo.setAttribute('aNorm', new THREE.InstancedBufferAttribute(prN, 3));
+    propGeo.setAttribute('aTang', new THREE.InstancedBufferAttribute(prT, 3));
+    propGeo.setAttribute('aSize', new THREE.InstancedBufferAttribute(prSz, 4));
+    propGeo.setAttribute('aColor', new THREE.InstancedBufferAttribute(prCol, 3));
+    propGeo.setAttribute('aShadow', new THREE.InstancedBufferAttribute(prSh, 3));
+    propGeo.setAttribute('aMeta', new THREE.InstancedBufferAttribute(prMeta, 3));
+
+    const propMat = new THREE.ShaderMaterial({
+      uniforms: {
+        uTex: { value: dabTex },
+        uTime: sharedU.uTime,
+        uDusk: sharedU.uDusk,
+        uSunDir: sharedU.uSunDir,
+        uLantern1: sharedU.uLantern1,
+        uLantern2: sharedU.uLantern2,
+        uGlow: sharedU.uGlow,
+        uPropBuild: sharedU.uPropBuild,
+        uPropExplode: sharedU.uPropExplode,
+        uMicroSnap: sharedU.uMicroSnap,
+      },
+      side: THREE.DoubleSide,
+      vertexShader: `
+        attribute vec3 aPos; attribute vec3 aNorm; attribute vec3 aTang;
+        attribute vec4 aSize; attribute vec3 aColor; attribute vec3 aShadow; attribute vec3 aMeta;
+        uniform float uTime; uniform float uPropBuild; uniform float uPropExplode; uniform float uMicroSnap;
+        varying vec2 vUv; varying vec3 vNormal; varying vec3 vWorldPos;
+        varying vec3 vColor; varying vec3 vShadow; varying float vLayer;
+        void main() {
+          vec3 N = normalize(aNorm);
+          vec3 T = normalize(aTang);
+          vec3 B = normalize(cross(N, T));
+          T = normalize(cross(B, N));
+          float bob = sin((uTime / 16.0) * 12.56637 + aMeta.y) * 0.032;
+
+          float pWin = clamp((uPropBuild * 1.24 - aMeta.z) / 0.22, 0.0, 1.0);
+          float pScale = pWin * pWin * (3.0 - 2.0 * pWin);
+          pScale += sin(pWin * 3.14159) * 0.18 * step(0.01, pWin) * step(pWin, 0.99);
+
+          vec3 dropOff = vec3(0.0, (1.0 - pWin) * 0.48 * step(0.001, uPropBuild), 0.0);
+          vec3 expOff = N * (uPropExplode * (0.38 + 0.30 * fract(aMeta.y * 2.1 + aMeta.z * 7.3)));
+          vec3 snapOff = N * (uMicroSnap * 0.08);
+          vec3 center = aPos + vec3(0.0, bob, 0.0) + dropOff + expOff + snapOff;
+
+          float finalScale = pScale * mix(1.0, 0.88, uPropExplode);
+          vec3 wp = center + T * (position.x * aSize.x * finalScale) + B * (position.y * aSize.y * finalScale);
+          vWorldPos = wp; vNormal = N; vColor = aColor; vShadow = aShadow; vLayer = aSize.w;
+          vUv = uv * 0.5 + vec2(mod(aSize.z, 2.0) * 0.5, floor(aSize.z * 0.5) * 0.5);
+          gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0);
+        }
+      `,
+      fragmentShader: `
+        uniform sampler2D uTex; uniform float uDusk; uniform vec3 uSunDir;
+        uniform vec3 uLantern1; uniform vec3 uLantern2; uniform float uGlow;
+        varying vec2 vUv; varying vec3 vNormal; varying vec3 vWorldPos;
+        varying vec3 vColor; varying vec3 vShadow; varying float vLayer;
+        void main() {
+          vec4 tex = texture2D(uTex, vUv);
+          if (tex.a < (vLayer < 0.25 ? 0.34 : 0.46)) discard;
+          if (vLayer > 0.85) {
+            gl_FragColor = vec4(vColor * mix(1.06, 1.52, uDusk), 1.0);
+            return;
+          }
+          vec3 N = normalize(vNormal);
+          float lit = smoothstep(-0.22, 0.42, dot(N, normalize(uSunDir)) + (tex.r - 0.5) * 0.10);
+          vec3 warmSun = mix(vec3(1.05, 1.01, 0.92), vec3(1.08, 0.78, 0.66), uDusk);
+          vec3 duskTint = mix(vec3(1.0), vec3(0.64, 0.66, 0.88), uDusk);
+          vec3 shCol = mix(vShadow, vShadow * vec3(0.62, 0.66, 0.96) + vec3(0.04, 0.04, 0.09), uDusk);
+          vec3 col = mix(shCol, vColor * (0.94 + 0.10 * tex.r) * warmSun * duskTint, lit);
+          float d1 = length(vWorldPos - uLantern1), d2 = length(vWorldPos - uLantern2);
+          col += vec3(1.0, 0.74, 0.34) * (exp(-d1 * d1 * 0.32) + exp(-d2 * d2 * 0.32)) * 0.52 * uGlow;
+          col = min(col, vec3(0.93));
+          gl_FragColor = vec4(col, 1.0);
+        }
+      `,
+    });
+    const propMesh = new THREE.Mesh(propGeo, propMat);
+    propMesh.frustumCulled = false;
+    paintScene.add(propMesh);
+
+    // ------------------------------------------------------------------ 60 Fluttering 3D Sakura Petals + 70 Fireflies
+    const N_PET = 60;
+    const petGeo = new THREE.InstancedBufferGeometry();
+    petGeo.index = dabBase.index; petGeo.attributes.position = dabBase.attributes.position; petGeo.attributes.uv = dabBase.attributes.uv;
+    const petPos = new Float32Array(N_PET * 3), petMeta = new Float32Array(N_PET * 4);
+    for (let i = 0; i < N_PET; i++) {
+      const a = rng() * Math.PI * 2, rad = 0.6 + rng() * 3.4;
+      petPos[i * 3 + 0] = Math.cos(a) * rad; petPos[i * 3 + 1] = 0.25 + rng() * 2.4; petPos[i * 3 + 2] = Math.sin(a) * rad;
+      petMeta[i * 4 + 0] = 0.10 + rng() * 0.07; petMeta[i * 4 + 1] = rng() * Math.PI * 2; petMeta[i * 4 + 2] = 0.3 + rng() * 0.4; petMeta[i * 4 + 3] = rng();
+    }
+    petGeo.setAttribute('aPos', new THREE.InstancedBufferAttribute(petPos, 3));
+    petGeo.setAttribute('aMeta', new THREE.InstancedBufferAttribute(petMeta, 4));
+    const petalMat = new THREE.ShaderMaterial({
+      uniforms: { uTex: { value: petalTex }, uTime: sharedU.uTime, uDusk: sharedU.uDusk, uPetalAlpha: sharedU.uPetalAlpha },
+      transparent: true, depthWrite: false, side: THREE.DoubleSide,
+      vertexShader: `
+        attribute vec3 aPos; attribute vec4 aMeta; uniform float uTime;
+        varying vec2 vUv; varying float vTint;
+        void main() {
+          vUv = uv; vTint = aMeta.w;
+          float phi = (uTime / 16.0) * 6.2831853 + aMeta.y;
+          vec3 center = aPos + vec3(cos(phi) * aMeta.z, sin(phi * 2.0) * 0.24, sin(phi) * aMeta.z);
+          float rx = phi * 2.0, ry = phi * 1.5;
+          vec3 t1 = vec3(cos(ry), sin(rx) * 0.7, sin(ry));
+          vec3 t2 = normalize(cross(t1, vec3(0.2, 1.0, 0.3)));
+          t1 = normalize(cross(t2, vec3(0.0, 0.0, 1.0) + t1 * 0.5));
+          gl_Position = projectionMatrix * viewMatrix * vec4(center + t1 * (position.x * aMeta.x) + t2 * (position.y * aMeta.x * 1.25), 1.0);
+        }
+      `,
+      fragmentShader: `
+        uniform sampler2D uTex; uniform float uDusk; uniform float uPetalAlpha; varying vec2 vUv; varying float vTint;
+        void main() {
+          vec4 t = texture2D(uTex, vUv); if (t.a < 0.35 || uPetalAlpha < 0.02) discard;
+          vec3 col = mix(mix(vec3(0.98, 0.74, 0.82), vec3(1.0, 0.88, 0.90), vTint), mix(vec3(0.88, 0.52, 0.64), vec3(0.98, 0.70, 0.64), vTint), uDusk);
+          gl_FragColor = vec4(col, t.a * 0.90 * uPetalAlpha);
+        }
+      `,
+    });
+    const petMesh = new THREE.Mesh(petGeo, petalMat); petMesh.frustumCulled = false; paintScene.add(petMesh);
+
+    const N_FF = 70;
+    const ffGeo = new THREE.BufferGeometry();
+    const ffPos = new Float32Array(N_FF * 3), ffSeed = new Float32Array(N_FF * 2);
+    for (let i = 0; i < N_FF; i++) {
+      const a = rng() * Math.PI * 2, rad = 0.8 + rng() * 3.4;
+      ffPos[i * 3 + 0] = Math.cos(a) * rad; ffPos[i * 3 + 1] = 0.15 + rng() * 2.2; ffPos[i * 3 + 2] = Math.sin(a) * rad;
+      ffSeed[i * 2 + 0] = rng() * Math.PI * 2; ffSeed[i * 2 + 1] = 0.5 + rng() * 0.8;
+    }
+    ffGeo.setAttribute('position', new THREE.BufferAttribute(ffPos, 3));
+    ffGeo.setAttribute('aSeed', new THREE.BufferAttribute(ffSeed, 2));
+    const ffMat = new THREE.ShaderMaterial({
+      uniforms: { uTime: sharedU.uTime, uDusk: sharedU.uDusk },
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      vertexShader: `
+        attribute vec2 aSeed; uniform float uTime; uniform float uDusk; varying float vPulse;
+        void main() {
+          float phi = (uTime / 16.0) * 6.2831853 + aSeed.x;
+          vec3 p = position + vec3(sin(phi) * 0.45, cos(phi * 2.0) * 0.22, sin(phi + 1.4) * 0.45);
+          vPulse = (0.55 + 0.45 * sin(phi * 3.0)) * smoothstep(0.12, 0.85, uDusk);
+          vec4 mv = modelViewMatrix * vec4(p, 1.0);
+          gl_Position = projectionMatrix * mv;
+          gl_PointSize = 24.0 * smoothstep(0.10, 0.85, uDusk) * (7.5 / max(-mv.z, 1.0));
+        }
+      `,
+      fragmentShader: `
+        varying float vPulse;
+        void main() {
+          float d = length(gl_PointCoord - 0.5); if (d > 0.5 || vPulse < 0.01) discard;
+          gl_FragColor = vec4(1.0, 0.84, 0.36, exp(-d * d * 18.0) * vPulse * 0.96);
+        }
+      `,
+    });
+    paintScene.add(new THREE.Points(ffGeo, ffMat));
+
+    // ------------------------------------------------------------------ Post-Process Compositor (Dynamic Resolution Bloom + Grain)
+    const postScene = new THREE.Scene();
+    const postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+    const postMat = new THREE.ShaderMaterial({
+      uniforms: {
+        uPaintTex: { value: paintRT.texture },
+        uDusk: sharedU.uDusk,
+        uPulsePhase: sharedU.uPulsePhase,
+        uResolution: sharedU.uResolution,
+      },
+      vertexShader: `varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
+      fragmentShader: `
+        uniform sampler2D uPaintTex;
+        uniform float uDusk;
+        uniform float uPulsePhase;
+        uniform vec2 uResolution;
+        varying vec2 vUv;
+
+        float hash2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+
+        vec3 sampleBloom(sampler2D tex, vec2 uv) {
+          vec3 acc = vec3(0.0); float wSum = 0.0;
+          vec2 px = 1.0 / max(uResolution, vec2(1.0));
+          for (int ring = 1; ring <= 3; ring++) {
+            float rad = float(ring) * 10.0;
+            float w = exp(-float(ring * ring) * 0.22);
+            for (int k = 0; k < 12; k++) {
+              float a = (float(k) + float(ring) * 0.5) * 0.5235988;
+              vec3 c = texture2D(tex, uv + vec2(cos(a), sin(a)) * rad * px).rgb;
+              float lum = dot(c, vec3(0.2126, 0.7152, 0.0722));
+              acc += c * smoothstep(0.92, 1.40, lum) * w;
+              wSum += w;
+            }
+          }
+          return acc / max(wSum, 0.001);
+        }
+
+        void main() {
+          vec3 paintCol = texture2D(uPaintTex, vUv).rgb;
+          vec3 bloom = sampleBloom(uPaintTex, vUv);
+          float pulseBloom = sin(clamp(uPulsePhase, 0.0, 1.0) * 3.14159) * 0.34;
+          paintCol = clamp(paintCol, 0.0, 1.0) + bloom * (mix(0.28, 0.90, uDusk) + pulseBloom);
+          float grain = (hash2(floor(vUv * uResolution * 0.5)) - 0.5) * 0.018;
+          vec3 col = clamp(paintCol + grain, 0.0, 1.0);
+          float vig = 1.0 - 0.14 * dot((vUv - 0.5) * vec2(1.0, 1.08), (vUv - 0.5) * vec2(1.0, 1.08));
+          gl_FragColor = vec4(col * vig, 1.0);
+        }
+      `,
+    });
+    postScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), postMat));
+
+    function resize() {
+      const vw = Math.max(window.innerWidth, 1);
+      const vh = Math.max(window.innerHeight, 1);
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      renderer.setPixelRatio(dpr);
+      renderer.setSize(vw, vh, false);
+
+      const scale = Math.min(1, 1440 / Math.max(vw * dpr, vh * dpr));
+      const rtW = Math.max(320, Math.round(vw * dpr * scale));
+      const rtH = Math.max(320, Math.round(vh * dpr * scale));
+      paintRT.setSize(rtW, rtH);
+      sharedU.uResolution.value.set(rtW, rtH);
+
+      camera.aspect = vw / vh;
+      camera.updateProjectionMatrix();
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    // ------------------------------------------------------------------ Interactive State, Orbit Controls & Build Scrubber
+    function smoothstep(e0, e1, x) {
+      const u = Math.max(0, Math.min(1, (x - e0) / (e1 - e0)));
+      return u * u * (3 - 2 * u);
+    }
+    function lerp(a, b, u) { return a + (b - a) * u; }
+
+    const state = {
+      playing: !prefersReducedMotion,
+      simTime: 1.2,
+      targetYaw: 0.32,
+      targetPitch: 0.78,
+      targetRadius: 7.2,
+      yaw: 0.32,
+      pitch: 0.78,
+      radius: 7.2,
+      userOrbited: false,
+      targetExplode: 0.0,
+      explode: 0.0,
+      showBones: false,
+      buildProgress: 1.0,
+      replayingBuild: false,
+      replayT: 0.0,
+      dusk: 1.0,
+      rippleActive: false,
+      rippleT: 0.0,
+    };
+
+    const btnPlay = document.getElementById('btn-play');
+    const btnExplode = document.getElementById('btn-explode');
+    const btnBones = document.getElementById('btn-bones');
+    const btnReplay = document.getElementById('btn-replay');
+    const btnRipple = document.getElementById('btn-ripple');
+    const btnReset = document.getElementById('btn-reset');
+    const presetButtons = Array.from(document.querySelectorAll('[data-dusk]'));
+
+    const sliderExplode = document.getElementById('slider-explode');
+    const sliderBuild = document.getElementById('slider-build');
+    const sliderDusk = document.getElementById('slider-dusk');
+    const outExplode = document.getElementById('out-explode');
+    const outBuild = document.getElementById('out-build');
+    const outDusk = document.getElementById('out-dusk');
+
+    const gestureHint = document.getElementById('gesture-hint');
+    const dock = document.getElementById('control-dock');
+    const btnMobileToggle = document.getElementById('btn-mobile-toggle');
+
+    function syncRangeVisual(el) {
+      el.style.setProperty('--attr-min', el.min || '0');
+      el.style.setProperty('--attr-max', el.max || '100');
+      el.style.setProperty('--control-value', el.value);
+    }
+
+    function formatBuildLabel(p) {
+      if (p <= 0.08) return '12 Bones';
+      if (p < 0.55) return 'Koi Strokes';
+      if (p < 0.92) return 'Lotus & Lanterns';
+      return 'Full Pond';
+    }
+
+    function updateHudUI() {
+      btnPlay.textContent = state.playing ? 'Pause' : 'Play';
+
+      const expPct = Math.round(state.targetExplode * 100);
+      sliderExplode.value = String(expPct);
+      syncRangeVisual(sliderExplode);
+      outExplode.textContent = `${expPct}%`;
+      sliderExplode.setAttribute('aria-valuetext', `${expPct}% exploded`);
+      btnExplode.setAttribute('aria-pressed', String(state.targetExplode > 0.45));
+
+      btnBones.setAttribute('aria-pressed', String(state.showBones));
+
+      const buildPct = Math.round(state.buildProgress * 100);
+      sliderBuild.value = String(buildPct);
+      syncRangeVisual(sliderBuild);
+      const bLabel = formatBuildLabel(state.buildProgress);
+      outBuild.textContent = bLabel;
+      sliderBuild.setAttribute('aria-valuetext', bLabel);
+
+      const duskPct = Math.round(state.dusk * 100);
+      sliderDusk.value = String(duskPct);
+      syncRangeVisual(sliderDusk);
+      const dLabel = duskPct <= 22 ? 'Daylight' : (duskPct >= 85 ? 'Twilight' : `${duskPct}% Dusk`);
+      outDusk.textContent = dLabel;
+      sliderDusk.setAttribute('aria-valuetext', dLabel);
+
+      presetButtons.forEach((b) => {
+        const val = parseFloat(b.dataset.dusk);
+        b.classList.toggle('active', Math.abs(state.dusk - val) < 0.08);
+      });
+    }
+
+    function triggerRipple() {
+      state.rippleActive = true;
+      state.rippleT = 0.0;
+    }
+
+    btnPlay.addEventListener('click', () => {
+      state.playing = !state.playing;
+      updateHudUI();
+    });
+
+    btnExplode.addEventListener('click', () => {
+      state.targetExplode = state.targetExplode > 0.45 ? 0.0 : 0.92;
+      if (state.targetExplode > 0.45) {
+        state.buildProgress = 1.0;
+        state.replayingBuild = false;
+      }
+      updateHudUI();
+    });
+
+    btnBones.addEventListener('click', () => {
+      state.showBones = !state.showBones;
+      updateHudUI();
+    });
+
+    btnReplay.addEventListener('click', () => {
+      state.replayingBuild = true;
+      state.replayT = 0.0;
+      state.targetExplode = 0.0;
+      state.buildProgress = 0.0;
+      state.playing = true;
+      updateHudUI();
+    });
+
+    btnRipple.addEventListener('click', triggerRipple);
+
+    presetButtons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.dusk = parseFloat(btn.dataset.dusk);
+        updateHudUI();
+      });
+    });
+
+    sliderExplode.addEventListener('input', () => {
+      state.targetExplode = parseFloat(sliderExplode.value) / 100;
+      state.replayingBuild = false;
+      updateHudUI();
+    });
+
+    sliderBuild.addEventListener('input', () => {
+      state.replayingBuild = false;
+      state.buildProgress = parseFloat(sliderBuild.value) / 100;
+      updateHudUI();
+    });
+
+    sliderDusk.addEventListener('input', () => {
+      state.dusk = parseFloat(sliderDusk.value) / 100;
+      updateHudUI();
+    });
+
+    btnReset.addEventListener('click', () => {
+      state.playing = !prefersReducedMotion;
+      state.targetYaw = 0.32;
+      state.targetPitch = 0.78;
+      state.targetRadius = 7.2;
+      state.userOrbited = false;
+      state.targetExplode = 0.0;
+      state.showBones = false;
+      state.replayingBuild = false;
+      state.buildProgress = 1.0;
+      state.dusk = 1.0;
+      updateHudUI();
+    });
+
+    btnMobileToggle.addEventListener('click', () => {
+      const collapsed = dock.classList.toggle('collapsed');
+      btnMobileToggle.textContent = collapsed ? 'Controls' : 'Hide';
+      btnMobileToggle.setAttribute('aria-expanded', String(!collapsed));
+    });
+
+    // Pointer drag orbit + wheel/pinch zoom + double-click ripple
+    const activePointers = new Map();
+    let prevPinchDist = null;
+    let dragLast = null;
+
+    const canvasEl = renderer.domElement;
+    canvasEl.addEventListener('pointerdown', (e) => {
+      canvasEl.setPointerCapture(e.pointerId);
+      activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (activePointers.size === 1) {
+        dragLast = { x: e.clientX, y: e.clientY };
+        canvasEl.classList.add('dragging');
+      } else {
+        dragLast = null;
+        const pts = Array.from(activePointers.values());
+        prevPinchDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+      }
+      gestureHint.classList.add('hidden');
+    });
+
+    canvasEl.addEventListener('pointermove', (e) => {
+      if (!activePointers.has(e.pointerId)) return;
+      activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+      if (activePointers.size === 1 && dragLast) {
+        const dx = e.clientX - dragLast.x;
+        const dy = e.clientY - dragLast.y;
+        dragLast = { x: e.clientX, y: e.clientY };
+        state.targetYaw -= dx * 0.0075;
+        state.targetPitch = Math.max(0.28, Math.min(1.38, state.targetPitch + dy * 0.006));
+        state.userOrbited = true;
+      } else if (activePointers.size === 2) {
+        const pts = Array.from(activePointers.values());
+        const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+        if (prevPinchDist != null) {
+          const delta = (prevPinchDist - dist) * 0.02;
+          state.targetRadius = Math.max(2.8, Math.min(10.5, state.targetRadius + delta));
+        }
+        prevPinchDist = dist;
+      }
+    });
+
+    function releasePointer(e) {
+      activePointers.delete(e.pointerId);
+      if (activePointers.size < 2) prevPinchDist = null;
+      if (activePointers.size === 0) {
+        dragLast = null;
+        canvasEl.classList.remove('dragging');
+      }
+    }
+    canvasEl.addEventListener('pointerup', releasePointer);
+    canvasEl.addEventListener('pointercancel', releasePointer);
+
+    canvasEl.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      state.targetRadius = Math.max(2.8, Math.min(10.5, state.targetRadius + e.deltaY * 0.0045));
+      gestureHint.classList.add('hidden');
+    }, { passive: false });
+
+    canvasEl.addEventListener('dblclick', () => {
+      triggerRipple();
+      gestureHint.classList.add('hidden');
+    });
+
+    // ------------------------------------------------------------------ Render Loop
+    let lastTs = performance.now();
+
+    function renderFrame(nowTs) {
+      const dt = Math.min((nowTs - lastTs) / 1000, 0.05);
+      lastTs = nowTs;
+
+      if (state.playing) {
+        state.simTime = (state.simTime + dt) % DURATION;
+        if (!state.userOrbited && activePointers.size === 0) {
+          state.targetYaw += dt * 0.14;
+        }
+      }
+
+      if (state.replayingBuild) {
+        state.replayT += dt;
+        state.buildProgress = Math.min(1.0, state.replayT / 3.8);
+        const pct = Math.round(state.buildProgress * 100);
+        if (sliderBuild.value !== String(pct)) {
+          sliderBuild.value = String(pct);
+          syncRangeVisual(sliderBuild);
+          outBuild.textContent = formatBuildLabel(state.buildProgress);
+        }
+        if (state.buildProgress >= 1.0) {
+          state.replayingBuild = false;
+          triggerRipple();
+        }
+      }
+
+      let pulsePhase = 0.0;
+      let microSnap = 0.0;
+      if (state.rippleActive) {
+        state.rippleT += dt;
+        pulsePhase = Math.min(1.0, state.rippleT / 1.25);
+        microSnap = state.rippleT < 0.95 ? Math.sin((state.rippleT / 0.95) * Math.PI) : 0.0;
+        if (pulsePhase >= 1.0) {
+          state.rippleActive = false;
+          pulsePhase = 0.0;
+          microSnap = 0.0;
+        }
+      }
+
+      const lerpK = 1 - Math.exp(-dt * 8.0);
+      state.yaw += (state.targetYaw - state.yaw) * lerpK;
+      state.pitch += (state.targetPitch - state.pitch) * lerpK;
+      state.radius += (state.targetRadius - state.radius) * lerpK;
+      state.explode += (state.targetExplode - state.explode) * lerpK;
+
+      const horizR = Math.cos(state.pitch) * state.radius;
+      const camY = Math.sin(state.pitch) * state.radius;
+      camera.position.set(Math.sin(state.yaw) * horizR, camY, Math.cos(state.yaw) * horizR);
+      camera.lookAt(0.0, -0.25, 0.0);
+
+      // Map single Build Assembly progress (0..1) across Bones -> Koi -> Lotus/Lanterns -> Smears
+      const bp = state.buildProgress;
+      const koiBuild = smoothstep(0.08, 0.56, bp);
+      const propBuild = smoothstep(0.50, 0.92, bp);
+      const smearAlpha = smoothstep(0.84, 0.98, bp);
+      const petalAlpha = lerp(0.16, 1.0, smoothstep(0.82, 0.98, bp));
+      const autoBones = Math.max(smoothstep(0.45, 0.05, bp), smoothstep(0.18, 0.60, state.explode));
+      const spineVis = state.showBones ? 1.0 : autoBones;
+      const lanternPresence = smoothstep(0.66, 0.96, propBuild);
+
+      sharedU.uTime.value = state.simTime;
+      sharedU.uDusk.value = state.dusk;
+      sharedU.uGlow.value = (lerp(0.32, 1.52, state.dusk) + Math.sin(pulsePhase * Math.PI) * 0.45) * lanternPresence;
+      sharedU.uSunDir.value.set(lerp(0.55, 0.34, state.dusk), lerp(0.72, 0.18, state.dusk), 0.42).normalize();
+      sharedU.uExplode.value = state.explode;
+      sharedU.uPropExplode.value = state.explode * 0.65;
+      sharedU.uBuild.value = koiBuild;
+      sharedU.uPropBuild.value = propBuild;
+      sharedU.uSmearAlpha.value = smearAlpha;
+      sharedU.uPetalAlpha.value = petalAlpha;
+      sharedU.uBoilAmp.value = state.radius < 4.5 ? 0.082 : 0.058;
+      sharedU.uPulsePhase.value = pulsePhase;
+      sharedU.uMicroSnap.value = microSnap;
+
+      updateGlowingSpines(state.simTime, spineVis);
+
+      renderer.setRenderTarget(paintRT);
+      renderer.render(paintScene, camera);
+      renderer.setRenderTarget(null);
+      renderer.render(postScene, postCam);
+
+      requestAnimationFrame(renderFrame);
+    }
+
+    updateHudUI();
+    window.__KOI_READY__ = true;
+    requestAnimationFrame(renderFrame);
+  </script>
+</body>
+</html>
